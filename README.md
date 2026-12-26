@@ -7,11 +7,11 @@
 **AI-assisted video editor for creators, on macOS, Windows and the web.**<br>
 Multi-track editing, real FFmpeg export, AI background removal and English + සිංහල captions.
 
-[![Get started](https://img.shields.io/badge/%E2%96%B6_Get_started-1fe87f?style=for-the-badge&labelColor=000000)](#-get-started)
+[![Get started](https://img.shields.io/badge/%E2%96%B6_Get_started-1fe87f?style=for-the-badge&labelColor=000000)](#get-started)
 [![Star Cutlino](https://img.shields.io/badge/%E2%98%85_Star_Cutlino-1fe87f?style=for-the-badge&labelColor=000000)](https://github.com/nisalgunawardhana/cutlino)
 [![Follow](https://img.shields.io/badge/Follow_me-1fe87f?style=for-the-badge&labelColor=000000&logo=github&logoColor=1fe87f)](https://github.com/nisalgunawardhana)
 
-[Features](#-features) · [Screenshots](#-screenshots) · [Download](#-download) · [Get started](#-get-started) · [Guide](docs/GUIDE.md) · [License](#-license)
+[Features](#-features) · [Screenshots](#-screenshots) · [Download](#-download) · [Get started](#get-started) · [Guide](docs/GUIDE.md) · [Contribute](#how-to-contribute) · [License](#-license)
 
 <br>
 
@@ -31,14 +31,14 @@ Multi-track editing, real FFmpeg export, AI background removal and English + ස
 
 | | |
 |---|---|
-| 🎬 **Editing** | Multi-track timeline, keyframes, transitions, speed ramps, freeze, reverse, green screen, masks |
-| 💬 **Captions** | English and Sinhala, word highlight, cut video by deleting text, filler-word removal |
-| 🧠 **AI tools** | Background removal, auto-reframe to vertical, face blur, silence removal, auto-enhance |
-| 🎨 **Colour** | Looks, lighting, curves, wheels, HSL, scopes, adjustment layers, LUTs |
-| 🎧 **Audio** | Noise cancellation, voice clean-up, music ducking, built-in sound effects, voiceover |
-| 🚀 **Social** | Style packs for YouTube, TikTok and Instagram, behind-object titles, hooks |
-| 🤖 **Assistant** | Built-in chat, plus Claude and ChatGPT sign-in and an MCP server |
-| 📦 **Export** | H.264, H.265, VP9 and ProRes up to 4K, with hardware encoding where available |
+| **Editing** | Multi-track timeline, keyframes, transitions, speed ramps, freeze, reverse, green screen, masks |
+| **Captions** | English and Sinhala, word highlight, cut video by deleting text, filler-word removal |
+| **AI tools** | Background removal, auto-reframe to vertical, face blur, silence removal, auto-enhance |
+| **Colour** | Looks, lighting, curves, wheels, HSL, scopes, adjustment layers, LUTs |
+| **Audio** | Noise cancellation, voice clean-up, music ducking, built-in sound effects, voiceover |
+| **Social** | Style packs for YouTube, TikTok and Instagram, behind-object titles, hooks |
+| **Assistant** | Built-in chat, plus Claude and ChatGPT sign-in and an MCP server |
+| **Export** | H.264, H.265, VP9 and ProRes up to 4K, with hardware encoding where available |
 
 Editing and export run on your own computer and need **no API key**.
 
@@ -63,7 +63,7 @@ Editing and export run on your own computer and need **no API key**.
 </tr>
 </table>
 
-## 🚀 Get started
+## Get started
 
 You need [Node.js](https://nodejs.org) 22.12 or newer.
 
@@ -97,9 +97,19 @@ macOS on Apple Silicon (M1 or newer) · Windows 64-bit
 
 Open the file and install it. The first time, your computer may show a security warning: see the [install steps](desktop/INSTALL.md).
 
-## 🧱 Built with
+## Built with
 
 React · Remotion · Express · FFmpeg · onnxruntime · Electron. How the parts fit together is in the [guide](docs/GUIDE.md).
+
+## How to contribute
+
+Bug reports, ideas and pull requests are welcome.
+
+1. Fork the repository and create a branch from `main`.
+2. Make your change, then run `npm run typecheck` and `npm test`.
+3. Open a pull request to `main` and say what changed and why.
+
+Forks are allowed only for sending changes back. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you start.
 
 ## 📄 License
 
