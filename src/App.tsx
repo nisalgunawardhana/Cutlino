@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Dashboard } from './components/Dashboard'
 import { Editor } from './components/Editor'
 import { Toasts, JobTray } from './components/Overlays'
+import { ErrorBoundary } from './components/ErrorBoundary'
 
 function useHashRoute() {
   const [h, setH] = useState(location.hash)
@@ -14,7 +15,7 @@ export const App: React.FC = () => {
   const projectId = useHashRoute()
   return (
     <>
-      {projectId ? <Editor key={projectId} projectId={projectId} /> : <Dashboard />}
+      <ErrorBoundary key={projectId ?? 'home'}>{projectId ? <Editor key={projectId} projectId={projectId} /> : <Dashboard />}</ErrorBoundary>
       <Toasts />
       <JobTray />
     </>

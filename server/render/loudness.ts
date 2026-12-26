@@ -9,11 +9,10 @@ export interface LoudnormMeasure { i: number; tp: number; lra: number; thresh: n
 
 export async function measureForLoudnorm(project: Project, opts: ExportOptions, work: string, getMedia: (id: string) => MediaAsset | null, signal?: AbortSignal): Promise<LoudnormMeasure | undefined> {
   if (opts.loudness == null) return undefined
-  const plan = planRender(project, { ...opts, loudness: null }, work, getMedia, undefined, { audioOnly: true })
+  const plan = planRender(project, { ...opts, loudness: null }, work, getMedia, undefined, { audioOnly: true, audioArgs: ['-c:a', 'pcm_s16le'] })
   writeFileSync(resolve(work, 'filters.txt'), plan.filterGraph) // the plan always reads `filters.txt`; render the mix to a temporary wav
   const wav = 'loud_pre.wav'
-  const args = plan.args.filter((a) => a !== 'libmp3lame' && a !== '160k' && a !== '-c:a' && a !== '-b:a')
-  const r = await runFfmpeg([...args, '-c:a', 'pcm_s16le', wav], { cwd: work, signal })
+  const r = await runFfmpeg([...plan.args, wav], { cwd: work, signal })
   if (r.code !== 0) return undefined
   const m = await run(FFMPEG, ['-hide_banner', '-nostats', '-i', resolve(work, wav), '-af', `loudnorm=I=${opts.loudness}:TP=-1.5:LRA=11:print_format=json`, '-f', 'null', '-'], { signal })
   const json = m.stderr.match(/\{[\s\S]*?"target_offset"[\s\S]*?\}/)?.[0]

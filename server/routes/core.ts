@@ -8,7 +8,8 @@ import { cancelJob, getJob, listJobs, queuePosition, submitJob } from '../jobs'
 import { buildProxy, ingestFile } from '../media'
 import { ensureSfxLibrary } from '../sfx'
 import { startExport } from '../render/export'
-import { HttpError, exportDir, exportsStore, media, projects, templates } from '../store'
+import { hardwareEncoder } from '../render/encoders'
+import { HttpError, exportDir, exportsStore, media, projects, templates, versions } from '../store'
 import { TemplateSchema } from '../../shared/templates'
 import { emptyProject, ProjectSchema, ProjectSettingsSchema, uid, type Project } from '../../shared/types'
 import { z } from 'zod'
@@ -22,7 +23,7 @@ export const wrap = (fn: (req: Request, res: Response) => Promise<unknown> | unk
 export const pid = (req: Request) => String(req.params.id)
 export const core = Router()
 
-core.get('/health', (_req, res) => {
+core.get('/health', wrap(async (_req, res) => {
   res.json({
     ok: true,
     features: {
@@ -31,13 +32,14 @@ core.get('/health', (_req, res) => {
       whisperCpp: !!(env.whisperCppBin() && env.whisperCppModel()),
       segmentationModel: ['rvm.onnx', 'modnet.onnx'].some((f) => existsSync(resolve(MODELS_DIR, f))),
       detectionModel: existsSync(resolve(MODELS_DIR, 'yolov10n.onnx')),
+      hardwareEncoder: await hardwareEncoder('h264'),
       faceModel: existsSync(resolve(MODELS_DIR, 'yunet.onnx')),
       rnnoiseModel: existsSync(resolve(MODELS_DIR, 'rnnoise.rnnn')),
       fonts: FONT_FAMILIES.map((f) => ({ family: f.family, present: existsSync(resolve(FONTS_DIR, f.file)) })),
     },
     limits: LIMITS,
   })
-})
+}))
 
 // ───────── projects ─────────
 core.get('/projects', wrap((_req, res) => res.json(projects.list())))
@@ -62,8 +64,14 @@ core.get('/projects/:id', wrap((req, res) => {
 core.put('/projects/:id', wrap((req, res) => {
   const p = ProjectSchema.parse(req.body)
   if (p.id !== pid(req)) throw new HttpError(400, 'Project id mismatch')
-  const saved = projects.save(p)
+  const saved = projects.save(p, req.get('x-base-revision'))
   res.json({ updatedAt: saved.updatedAt })
+}))
+core.get('/projects/:id/versions', wrap((req, res) => res.json(versions.list(pid(req)))))
+core.get('/projects/:id/versions/:v', wrap((req, res) => {
+  const p = versions.get(pid(req), String(req.params.v))
+  if (!p) throw new HttpError(404, 'Version not found')
+  res.json(p)
 }))
 core.post('/projects/:id/duplicate', wrap((req, res) => {
   const p = projects.get(pid(req))
@@ -101,7 +109,7 @@ core.patch('/media/:id', wrap((req, res) => {
   res.json(m)
 }))
 core.delete('/media/:id', wrap((req, res) => {
-  for (const f of projects.list()) { const p = projects.get(f.id); if (p?.clips.some((c) => c.mediaId === pid(req) || c.cutout?.previewMediaId === pid(req) || c.subject?.previewMediaId === pid(req))) throw new HttpError(409, `Media is used by project “${p.name}”`) }
+  for (const f of projects.list()) { const p = projects.get(f.id); if (p?.clips.some((c) => [c.mediaId, c.grade.lut?.mediaId, c.cutout?.previewMediaId, c.cutout?.matteMediaId, c.subject?.previewMediaId, c.subject?.matteMediaId].includes(pid(req)))) throw new HttpError(409, `Media is used by project “${p.name}”`) }
   media.delete(pid(req)); res.json({ ok: true })
 }))
 core.post('/sfx/ensure', wrap(async (_req, res) => res.json(await ensureSfxLibrary())))
@@ -117,7 +125,7 @@ core.get('/exports', wrap((_req, res) => res.json(exportsStore.list().map((r) =>
 core.post('/projects/:id/export', wrap((req, res) => {
   // The client sends the live project snapshot so the render always matches what the user sees (and autosave lag can't matter).
   const body = z.object({ options: z.unknown(), project: ProjectSchema.optional() }).parse(req.body)
-  if (body.project) projects.save(body.project)
+  if (body.project && body.project.id !== pid(req)) throw new HttpError(400, 'Project id mismatch')
   res.status(202).json(startExport(pid(req), body.options, body.project))
 }))
 core.delete('/exports/:id', wrap((req, res) => {

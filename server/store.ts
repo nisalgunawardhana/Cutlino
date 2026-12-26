@@ -35,13 +35,46 @@ export const projects = {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   },
   get(id: string): Project | null { return existsSync(projectFile(id)) ? readJson<Project>(projectFile(id)) : null },
-  save(p: Project): Project {
+  /** `base` = the `updatedAt` the caller last saw; a mismatch means someone else saved in between. */
+  save(p: Project, base?: string): Project {
+    const current = projects.get(p.id)
+    if (base && current && current.updatedAt !== base) throw new HttpError(409, 'This project was changed somewhere else (another tab or window).')
+    // without a base the caller is overwriting on purpose, so what was there is always kept
+    if (current) keepVersion(current, !base)
     const parsed = ProjectSchema.parse(p)
     const next = { ...parsed, updatedAt: new Date().toISOString() }
     writeJsonAtomic(projectFile(next.id), next)
     return next
   },
-  delete(id: string) { rmSync(projectFile(id), { force: true }) },
+  delete(id: string) {
+    const current = projects.get(id)
+    if (current) keepVersion(current, true)
+    rmSync(projectFile(id), { force: true })
+  },
+}
+
+// ───────── earlier versions ─────────
+const VERSION_GAP_MS = 5 * 60_000
+const VERSIONS_KEPT = 30
+const versionDir = (id: string) => resolve(DATA_DIR, 'backups', safeId(id))
+const versionIds = (id: string): string[] => {
+  try { return readdirSync(versionDir(id)).filter((f) => /^\d+\.json$/.test(f)).map((f) => f.slice(0, -5)).sort((a, b) => Number(b) - Number(a)) } catch { return [] }
+}
+/** Copies the saved project aside before it is replaced, at most once every few minutes unless forced. */
+function keepVersion(p: Project, force: boolean) {
+  const have = versionIds(p.id)
+  if (!force && have.length && Date.now() - Number(have[0]) < VERSION_GAP_MS) return
+  mkdirSync(versionDir(p.id), { recursive: true })
+  const stamp = Math.max(Date.now(), Number(have[0] ?? 0) + 1)
+  writeJsonAtomic(resolve(versionDir(p.id), `${stamp}.json`), p)
+  for (const old of versionIds(p.id).slice(VERSIONS_KEPT)) rmSync(resolve(versionDir(p.id), `${old}.json`), { force: true })
+}
+export const versions = {
+  list: (id: string) => versionIds(id).map((v) => {
+    const p = readJson<Project>(resolve(versionDir(id), `${v}.json`))
+    return p && { id: v, savedAt: p.updatedAt, name: p.name, clipCount: p.clips.length, duration: p.clips.reduce((m, c) => Math.max(m, c.start + c.duration), 0) }
+  }).filter((v) => !!v),
+  get(id: string, v: string): Project | null { return versionIds(id).includes(v) ? readJson<Project>(resolve(versionDir(id), `${v}.json`)) : null },
 }
 
 // ───────── media ─────────

@@ -28,6 +28,8 @@ interface EditorState {
   pxPerSec: number
   workspace: Workspace
   saveState: SaveState
+  /** the stored project changed under us; autosave waits until the user decides */
+  conflict: boolean
   past: Project[]
   future: Project[]
   txnBase: Project | null
@@ -87,10 +89,10 @@ const HISTORY_LIMIT = 100
 
 export const useEditor = create<EditorState>((set, get) => ({
   project: null, media: {}, selection: [], selectedCue: null, cutting: false, cutError: null, captionsPicked: false, cropId: null, playhead: 0, playing: false, pxPerSec: 80, workspace: 'media',
-  saveState: 'saved', past: [], future: [], txnBase: null, toasts: [], jobs: {}, exports: [], loading: false, loadError: null, snap: true, magnet: (() => { try { return localStorage.getItem('virello.magnet') !== 'false' } catch { return true } })(), ripple: false, compare: false, ghost: null, fxPreview: (() => { try { return localStorage.getItem('virello.fxPreview') !== 'false' } catch { return true } })(),
+  saveState: 'saved', conflict: false, past: [], future: [], txnBase: null, toasts: [], jobs: {}, exports: [], loading: false, loadError: null, snap: true, magnet: (() => { try { return localStorage.getItem('virello.magnet') !== 'false' } catch { return true } })(), ripple: false, compare: false, ghost: null, fxPreview: (() => { try { return localStorage.getItem('virello.fxPreview') !== 'false' } catch { return true } })(),
 
   async load(id) {
-    set({ loading: true, loadError: null, project: null, past: [], future: [], selection: [], captionsPicked: false, cropId: null, playhead: 0, playing: false })
+    set({ conflict: false, loading: true, loadError: null, project: null, past: [], future: [], selection: [], captionsPicked: false, cropId: null, playhead: 0, playing: false })
     try {
       const { project, media } = await api.getProject(id)
       const packed = get().magnet ? magnetize(project) : project

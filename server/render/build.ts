@@ -8,7 +8,7 @@
  * Captions and text overlays are rendered by libass (see ass.ts) as the last video step.
  */
 import { copyFileSync, existsSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { relative, resolve, sep } from 'node:path'
 import { applyCommand } from '../../shared/commands'
 import { paintFrame } from '../../shared/frame'
 import { gradeToFfmpeg } from '../../shared/grade'
@@ -21,7 +21,10 @@ import { behindLayers, captionsBehind, isBehind, type Subject } from '../../shar
 import { emScale } from './fontmetrics'
 import { emojiPlacements } from '../../shared/captions'
 import { emojiFileName } from '../../shared/emoji'
-import { ROOT } from '../config'
+import { DATA_DIR, ROOT } from '../config'
+import { threads } from '../system'
+import { sliceClip, type Window } from './segments'
+import { hardwareVideoArgs, type HardwareKind } from './encoders'
 
 export interface RenderPlan {
   args: string[]
@@ -102,10 +105,30 @@ export function effectiveProject(project0: Project, opts: ExportOptions): Projec
   return opts.range && opts.range.end > opts.range.start ? applyCommand(project0, { action: 'keep_ranges', ranges: [opts.range] }) : project0
 }
 
-export function planRender(project0: Project, opts: ExportOptions, jobDir: string, getMedia: (id: string) => MediaAsset | null, measure?: CaptionMeasure, flags: { audioOnly?: boolean; loudnormMeasured?: { i: number; tp: number; lra: number; thresh: number; offset: number } } = {}): RenderPlan {
+export interface PlanFlags {
+  audioOnly?: boolean
+  /** pictures only, without an audio track */
+  videoOnly?: boolean
+  /** render just this stretch of the timeline (frame-aligned, see segments.ts) */
+  window?: Window
+  /** encoder options for the audio-only mix (default MP3, used by previews) */
+  audioArgs?: string[]
+  hardware?: HardwareKind | null
+  loudnormMeasured?: { i: number; tp: number; lra: number; thresh: number; offset: number }
+}
+
+/** Short relative paths keep the command line under the Windows limit (32k characters) on timelines with many clips. */
+function inputPath(jobDir: string, m: MediaAsset): string {
+  const abs = mediaStore.originalPath(m)
+  return abs.startsWith(DATA_DIR + sep) && jobDir.startsWith(DATA_DIR + sep) ? relative(jobDir, abs) : abs
+}
+
+export function planRender(project0: Project, opts: ExportOptions, jobDir: string, getMedia: (id: string) => MediaAsset | null, measure?: CaptionMeasure, flags: PlanFlags = {}): RenderPlan {
   const project = effectiveProject(project0, opts)
   const W = even(opts.width), H = even(opts.height), F = opts.fps
-  const D = Math.max(0.1, projectDuration(project))
+  const win = flags.window
+  const T0 = win?.from ?? 0
+  const D = win ? win.to - win.from : Math.max(0.1, projectDuration(project))
   const inputs: string[][] = []
   const addInput = (a: string[]) => { inputs.push(a); return inputs.length - 1 }
   const lines: string[] = []
@@ -126,7 +149,9 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
 
   const layers = behindLayers(project, visual)
   let drawn = 0
-  const drawClip = (c: Clip, subject?: Subject) => {
+  const drawClip = (full: Clip, subject?: Subject) => {
+    const c = win ? sliceClip(full, win, F) : full
+    if (!c) return
     const ci = drawn++
     const m = c.mediaId ? getMedia(c.mediaId) : null
     if (c.type !== 'background' && !m) return
@@ -161,12 +186,12 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
       ch.f(`setpts=PTS-STARTPTS`)
       if (layerAlpha) ch.raw(`{in}[${layerAlpha}]alphamerge{out}`)
     } else if (m!.kind === 'image') {
-      const idx = addInput(['-loop', '1', '-framerate', String(F), '-t', n(c.duration, 3), '-i', mediaStore.originalPath(m!)])
+      const idx = addInput(['-loop', '1', '-framerate', String(F), '-t', n(c.duration, 3), '-i', inputPath(jobDir, m!)])
       srcW = m!.width; srcH = m!.height
       ch.cur = `${idx}:v`
       ch.f(`setpts=PTS-STARTPTS`).f(`fps=${F}`)
     } else {
-      const idx = addInput([...alphaDecoder(m!), '-ss', n(c.in, 4), '-t', n(span, 4), '-i', mediaStore.originalPath(m!)])
+      const idx = addInput([...alphaDecoder(m!), '-ss', n(c.in, 4), '-t', n(span, 4), '-i', inputPath(jobDir, m!)])
       inputCache.set(c.id, idx)
       srcW = m!.width; srcH = m!.height
       ch.cur = `${idx}:v:0`
@@ -175,7 +200,7 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
       if (c.cutout) {
         const matte = getMedia(c.cutout.matteMediaId)
         if (matte) {
-          const mi = addInput(['-ss', n(Math.max(0, c.in - c.cutout.from), 4), '-t', n(span, 4), '-i', mediaStore.originalPath(matte)])
+          const mi = addInput(['-ss', n(Math.max(0, c.in - c.cutout.from), 4), '-t', n(span, 4), '-i', inputPath(jobDir, matte)])
           const ml = `m${ci}`
           lines.push(`[${mi}:v:0]setpts=(PTS-STARTPTS)/${n(c.speed, 5)},fps=${F},scale=${srcW}:${srcH}:flags=bicubic,format=gray[${ml}]`)
           ch.raw(`{in}[${ml}]alphamerge{out}`)
@@ -318,13 +343,18 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
     baseLabel = next
   }
   const notOnTop = (c: Clip) => !c.onTop || isBehind(project, c)
+  /** a later pass shows the same full-length subtitle script, shifted to where the pass starts */
+  const subtitles = (file: string) => {
+    const draw = `ass=filename=${file}:fontsdir=fonts`
+    return T0 > 0 ? `setpts=PTS+${n(T0, 6)}/TB,${draw},setpts=PTS-${n(T0, 6)}/TB` : draw
+  }
   layers.under.filter(notOnTop).forEach((c) => drawClip(c))
   layers.behind.forEach((c) => drawClip(c))
   // text behind the person has its own subtitle pass, before they are drawn again
   const behindText = audioOnly ? null : buildAss({ ...project, clips: project.clips.filter((c) => isBehind(project, c)) }, { width: W, height: H, burnCaptions: opts.burnCaptions && captionsBehind(project), textScale: emScale, measure })
   if (behindText) {
     writeFileSync(resolve(jobDir, 'behind.ass'), behindText)
-    lines.push(`[${baseLabel}]ass=filename=behind.ass:fontsdir=fonts[vbehind]`)
+    lines.push(`[${baseLabel}]${subtitles('behind.ass')}[vbehind]`)
     baseLabel = 'vbehind'
   }
   layers.subjects.forEach((s) => drawClip(s.clip, s))
@@ -337,6 +367,8 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
     emojiPlacements(cap.cues, cap.style, W, H).slice(0, 80).forEach((e, ei) => {
       const file = resolve(ROOT, 'assets', 'emoji', `${emojiFileName(e.emoji)}.png`)
       if (!existsSync(file) || e.end - e.start < 0.1) return
+      if (win && (e.end <= win.from || e.start >= win.to)) return
+      const start = e.start - T0, end = e.end - T0
       const dur = e.end - e.start, S = even(e.size)
       const idx = addInput(['-loop', '1', '-framerate', String(F), '-t', n(dur, 3), '-i', file])
       // The pop-in is a zoompan on a transparent canvas: scaling the overlay itself per frame is not possible in FFmpeg because
@@ -344,8 +376,8 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
       const OO = even(S * 1.2), EE = even(S * 1.12), BB = even(OO * (1.12 / 0.45))
       const tt = `(on/${F})`
       const zoom = `(if(lt(${tt},0.16),0.45+0.67*(3*pow(${tt}/0.16,2)-2*pow(${tt}/0.16,3)),if(lt(${tt},0.22),1.12-2*(${tt}-0.16),1))/0.45)`
-      lines.push(`[${idx}:v]format=rgba,scale=${EE}:${EE}:flags=bicubic,pad=w=${BB}:h=${BB}:x='(${BB}-${EE})/2':y='(${BB}-${EE})/2':color=black@0,zoompan=z='${zoom}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=${OO}x${OO}:fps=${F},format=rgba,fade=t=in:st=0:d=0.08:alpha=1,fade=t=out:st=${n(Math.max(0, dur - 0.15), 3)}:d=0.15:alpha=1,setpts=PTS-STARTPTS+${n(e.start, 3)}/TB[em${ei}]`)
-      lines.push(`[${baseLabel}][em${ei}]overlay=x='${n(e.cx - OO / 2, 1)}':y='${n(e.top + S / 2 - OO / 2, 1)}':eof_action=pass:enable='between(t,${n(e.start, 3)},${n(e.end, 3)})'[ove${ei}]`)
+      lines.push(`[${idx}:v]format=rgba,scale=${EE}:${EE}:flags=bicubic,pad=w=${BB}:h=${BB}:x='(${BB}-${EE})/2':y='(${BB}-${EE})/2':color=black@0,zoompan=z='${zoom}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=${OO}x${OO}:fps=${F},format=rgba,fade=t=in:st=0:d=0.08:alpha=1,fade=t=out:st=${n(Math.max(0, dur - 0.15), 3)}:d=0.15:alpha=1,setpts=PTS-STARTPTS+${n(start, 3)}/TB[em${ei}]`)
+      lines.push(`[${baseLabel}][em${ei}]overlay=x='${n(e.cx - OO / 2, 1)}':y='${n(e.top + S / 2 - OO / 2, 1)}':eof_action=pass:enable='between(t,${n(start, 3)},${n(end, 3)})'[ove${ei}]`)
       baseLabel = `ove${ei}`
     })
   }
@@ -353,7 +385,7 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
   const ass = audioOnly ? null : buildAss({ ...project, clips: project.clips.filter((c) => !isBehind(project, c)) }, { width: W, height: H, burnCaptions: opts.burnCaptions && !captionsBehind(project), textScale: emScale, measure })
   let vFinal = baseLabel
   if (ass) {
-    lines.push(`[${vFinal}]ass=filename=subs.ass:fontsdir=fonts[vass]`)
+    lines.push(`[${vFinal}]${subtitles('subs.ass')}[vass]`)
     vFinal = 'vass'
   }
   // pictures lifted above the captions and text
@@ -363,7 +395,7 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
   if (!audioOnly) lines.push(`[${vFinal}]format=yuv420p[vout]`)
 
   // ───────── audio ─────────
-  const audioClips = project.clips.filter((c) => {
+  const audioClips = flags.videoOnly ? [] : project.clips.filter((c) => {
     if (c.audio.muted) return false
     const tk = project.tracks.find((t) => t.id === c.trackId)
     if (!tk || tk.muted) return false
@@ -376,7 +408,7 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
     const m = getMedia(c.mediaId!)!
     const span = c.duration * c.speed
     let idx = inputCache.get(c.id)
-    if (idx === undefined) idx = addInput(['-ss', n(c.in, 4), '-t', n(span, 4), '-i', mediaStore.originalPath(m)])
+    if (idx === undefined) idx = addInput(['-ss', n(c.in, 4), '-t', n(span, 4), '-i', inputPath(jobDir, m)])
     const lbl = `a${ai}`
     const f: string[] = ['asetpts=PTS-STARTPTS', 'aresample=48000', 'aformat=channel_layouts=stereo:sample_fmts=fltp']
     f.push(...atempoChain(c.speed))
@@ -421,7 +453,8 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
   const master = opts.loudness == null ? ''
     : lm ? `loudnorm=I=${n(opts.loudness, 1)}:TP=-1.5:LRA=11:measured_I=${n(lm.i, 2)}:measured_TP=${n(lm.tp, 2)}:measured_LRA=${n(lm.lra, 2)}:measured_thresh=${n(lm.thresh, 2)}:offset=${n(lm.offset, 2)}:linear=true,aresample=48000,`
     : `loudnorm=I=${n(opts.loudness, 1)}:TP=-1.5:LRA=11,aresample=48000,`
-  if (mixLabels.length) {
+  if (flags.videoOnly) { /* the mix is rendered in its own pass */ }
+  else if (mixLabels.length) {
     if (mixLabels.length === 1) lines.push(`[${mixLabels[0]}]${master}alimiter=limit=0.97,atrim=0:${n(D, 3)}[aout]`)
     else lines.push(`${mixLabels.map((l) => `[${l}]`).join('')}amix=inputs=${mixLabels.length}:normalize=0:duration=longest,${master}alimiter=limit=0.97,atrim=0:${n(D, 3)}[aout]`)
   } else {
@@ -430,32 +463,37 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
   }
 
   // ───────── encode args ─────────
-  const args: string[] = ['-y']
+  const args: string[] = ['-y', '-filter_complex_threads', String(threads())]
   for (const inp of inputs) args.push(...inp)
-  if (audioOnly) args.push('-filter_complex_script', 'filters.txt', '-map', '[aout]', '-vn', '-t', n(D, 3), '-c:a', 'libmp3lame', '-b:a', '160k')
+  args.push('-filter_complex_script', 'filters.txt')
+  if (audioOnly) args.push('-map', '[aout]', '-vn', '-t', n(D, 3), ...(flags.audioArgs ?? ['-c:a', 'libmp3lame', '-b:a', '160k']))
   else {
-    args.push('-filter_complex_script', 'filters.txt', '-map', '[vout]', '-map', '[aout]', '-r', String(F), '-t', n(D, 3))
-    args.push(...encoderArgs(opts))
+    args.push('-map', '[vout]', ...(flags.videoOnly ? ['-an'] : ['-map', '[aout]']), '-r', String(F))
+    // a pass must hold an exact number of frames, or the joined video drifts against the audio
+    args.push(...(win ? ['-frames:v', String(Math.round(D * F))] : ['-t', n(D, 3)]))
+    args.push(...videoArgs(opts, flags.hardware), ...(flags.videoOnly ? [] : audioArgs(opts)), ...containerArgs(opts))
   }
   const graph = lines.join(';\n')
   return { args, duration: D, filterGraph: graph, assText: ass }
 }
 
-export function encoderArgs(o: ExportOptions): string[] {
+export function videoArgs(o: ExportOptions, hardware?: HardwareKind | null): string[] {
   const rate = o.videoBitrate > 0 ? ['-b:v', `${o.videoBitrate}k`, '-maxrate', `${Math.round(o.videoBitrate * 1.5)}k`, '-bufsize', `${o.videoBitrate * 2}k`] : []
-  const color = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709']
+  const color = ['-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709']
+  const tag = o.codec === 'h265' ? ['-tag:v', 'hvc1'] : []
+  if (hardware && o.codec !== 'vp9') return [...hardwareVideoArgs(hardware, o), ...tag, ...color]
   const x264 = o.speed === 'quality' ? 'slow' : o.speed === 'fast' ? 'veryfast' : 'medium'
+  const cpu = String(threads())
   switch (o.codec) {
     case 'h265':
-      return ['-c:v', 'libx265', '-preset', x264, ...(o.videoBitrate > 0 ? rate : ['-crf', String(o.crf)]), '-tag:v', 'hvc1', '-pix_fmt', 'yuv420p', '-x265-params', 'log-level=error', ...color,
-        '-c:a', 'aac', '-b:a', `${o.audioBitrate}k`, '-movflags', '+faststart']
+      return ['-c:v', 'libx265', '-preset', x264, ...(o.videoBitrate > 0 ? rate : ['-crf', String(o.crf)]), ...tag, '-x265-params', `log-level=error:pools=${cpu}`, ...color]
     case 'vp9':
-      return ['-c:v', 'libvpx-vp9', '-row-mt', '1', '-deadline', 'good', '-cpu-used', '2', ...(o.videoBitrate > 0 ? ['-b:v', `${o.videoBitrate}k`] : ['-crf', String(o.crf), '-b:v', '0']), '-pix_fmt', 'yuv420p', ...color,
-        '-c:a', 'libopus', '-b:a', `${o.audioBitrate}k`]
+      return ['-c:v', 'libvpx-vp9', '-threads', cpu, '-row-mt', '1', '-deadline', 'good', '-cpu-used', '2', ...(o.videoBitrate > 0 ? ['-b:v', `${o.videoBitrate}k`] : ['-crf', String(o.crf), '-b:v', '0']), ...color]
     default:
-      return ['-c:v', 'libx264', '-preset', x264, '-profile:v', 'high', ...(o.videoBitrate > 0 ? rate : ['-crf', String(o.crf)]), '-pix_fmt', 'yuv420p', ...color,
-        '-c:a', 'aac', '-b:a', `${o.audioBitrate}k`, '-movflags', '+faststart']
+      return ['-c:v', 'libx264', '-threads', cpu, '-preset', x264, '-profile:v', 'high', ...(o.videoBitrate > 0 ? rate : ['-crf', String(o.crf)]), ...color]
   }
 }
+export const audioArgs = (o: ExportOptions): string[] => ['-c:a', o.codec === 'vp9' ? 'libopus' : 'aac', '-b:a', `${o.audioBitrate}k`]
+export const containerArgs = (o: ExportOptions): string[] => (o.codec === 'vp9' ? [] : ['-movflags', '+faststart'])
 
 export { reframeAt }

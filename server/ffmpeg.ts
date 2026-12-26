@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import ffmpegPath from 'ffmpeg-static'
 import ffprobe from '@ffprobe-installer/ffprobe'
+import { lowerPriority } from './system'
 
 export const FFMPEG = (process.env.FFMPEG_PATH || (ffmpegPath as unknown as string)) as string
 export const FFPROBE = (process.env.FFPROBE_PATH || ffprobe.path) as string
@@ -68,6 +69,7 @@ export async function probe(file: string): Promise<ProbeResult> {
 export function runFfmpeg(args: string[], opts: { signal?: AbortSignal; cwd?: string; onProgress?: (outSeconds: number) => void; onStderr?: (s: string) => void } = {}): Promise<{ code: number; stderr: string }> {
   return new Promise((resolve, reject) => {
     const child: ChildProcess = spawn(FFMPEG, ['-hide_banner', '-nostdin', '-progress', 'pipe:1', '-nostats', ...args], { stdio: ['ignore', 'pipe', 'pipe'], cwd: opts.cwd })
+    lowerPriority(child.pid)
     let stderr = '', buf = ''
     child.stdout!.on('data', (d) => {
       buf += String(d)

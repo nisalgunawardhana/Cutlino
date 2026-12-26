@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { api } from '../api'
+import { api, ApiError } from '../api'
 import { useEditor } from '../store/editor'
 import { clipEnd, projectDuration } from '@shared/timeline'
 import { nudgeSelection } from './stage'
@@ -12,7 +12,7 @@ export function useAutosave() {
     const flush = async () => {
       const { project, saveState, txnBase } = useEditor.getState()
       // mid-drag positions are not final (a clip can briefly start before 00:00); endTxn triggers the save
-      if (!project || saveState !== 'dirty' || inFlight || txnBase) return
+      if (!project || saveState !== 'dirty' || inFlight || txnBase || useEditor.getState().conflict) return
       inFlight = true
       useEditor.getState().setSaveState('saving')
       const snapshot = project
@@ -22,7 +22,9 @@ export function useAutosave() {
         useEditor.getState().setSaveState(useEditor.getState().project === snapshot ? 'saved' : 'dirty')
       } catch (e) {
         useEditor.getState().setSaveState('error')
-        useEditor.getState().toast('error', `Autosave failed: ${(e as Error).message}`)
+        // saved somewhere else meanwhile: stop and let the user choose which version to keep
+        if (e instanceof ApiError && e.status === 409) useEditor.setState({ conflict: true })
+        else useEditor.getState().toast('error', `Autosave failed: ${(e as Error).message}`)
       } finally { inFlight = false; if (useEditor.getState().saveState === 'dirty') schedule() }
     }
     const schedule = () => { window.clearTimeout(timer); timer = window.setTimeout(flush, 900) }

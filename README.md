@@ -9,7 +9,7 @@ npm run setup        # downloads the Sinhala/Latin fonts and the two ONNX models
 cp .env.example .env # add GEMINI_API_KEY and/or OPENAI_API_KEY for the AI features that need them
 npm run dev          # API → :8787, editor → http://localhost:5173
 ```
-Node ≥ 20. FFmpeg 6 + ffprobe are bundled (`ffmpeg-static`, `@ffprobe-installer`); set `FFMPEG_PATH` to use your own.
+Node ≥ 22.12. On each new computer run `npm install` and `npm run setup` (do not copy `node_modules` across: FFmpeg is downloaded per platform). FFmpeg 6 + ffprobe are bundled (`ffmpeg-static`, `@ffprobe-installer`); set `FFMPEG_PATH` to use your own.
 Production: `npm run build && npm start` (the API serves `dist/`).
 
 ## How it fits together
@@ -79,8 +79,14 @@ Multiplier-style values (`contrast: 1.15`) are normalised to the additive scale.
 - Face following uses a face detector (YuNet) and a smoothed crop; it follows ONE person (the largest, most persistent face) — no speaker switching between several people.
 - Text clips and captions always draw above all video layers. No keyframe animation of transform/colour yet.
 - Background removal: ≤ 600 s per clip, about real-time or faster on Apple silicon; trained on people, weakest on busy backdrops and non-person subjects.
-- Export is CPU (x264/x265/VP9); GPU encoders aren't wired (set `FFMPEG_PATH` to a build with VideoToolbox/NVENC and adapt `encoderArgs`).
+- Graphics-hardware export (H.264 / H.265) uses VideoToolbox on macOS and NVENC / Quick Sync / AMF on Windows / Linux, only after a test encode succeeds, with a CPU fallback. Tested on Apple silicon only; VAAPI is not wired. “High” quality always uses the CPU.
 - Single-user, local-first. `VIRELLO_API_TOKEN` guards the API if you expose it; there are no accounts.
+
+## Resource use and safety
+- **Export in passes:** long timelines are rendered a few clips at a time (the number depends on RAM and frame size), audio is mixed once, and the parts are joined without re-encoding. On a 60 s, 100-clip 1080p test on an M4 peak FFmpeg memory fell from 3.4 GB to 1.5 GB.
+- **CPU:** FFmpeg and the AI models leave one or two cores free and renders run at below-normal priority. Machines with under 12 GB RAM or 6 cores run one AI job at a time.
+- **Overrides:** `VIRELLO_THREADS`, `VIRELLO_MAX_CLIPS_PER_PASS`, `VIRELLO_HARDWARE=off`, `MAX_CONCURRENT_JOBS`.
+- **Your work:** a save from an out-of-date window is refused, earlier versions are kept in `data/backups` (top bar → *History*), and media used by a project cannot be deleted.
 
 ## Security & limits
 API keys stay in the server environment. Uploads are extension-allow-listed, `ffprobe`-validated and size-capped; `.cube` files are checked;

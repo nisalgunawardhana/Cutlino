@@ -25,6 +25,9 @@ export const ExportPanel: React.FC = () => {
   const [useRange, setUseRange] = useState(false)
   const [range, setRange] = useState({ start: 0, end: total })
   const [busy, setBusy] = useState(false)
+  const [hardware, setHardware] = usePref<boolean>('hardwareEncoding', true)
+  const [encoder, setEncoder] = useState<string | null>(null)
+  useEffect(() => { api.health().then((h) => setEncoder(h.features.hardwareEncoder)).catch(() => {}) }, [])
   const [loudness, setLoudness] = usePref<number | null>('loudness', null)
   const [extra, setExtra] = useState<Set<string>>(new Set())
   const all = useEditor((st) => st.exports)
@@ -53,7 +56,7 @@ export const ExportPanel: React.FC = () => {
         const width = Math.max(2, Math.round((w * scale) / 2) * 2), height = Math.max(2, Math.round((h * scale) / 2) * 2)
         const options: ExportOptions = {
           ...base, preset: p?.id ?? 'custom', width, height, fps: p ? (p.id === plat?.id ? fps : p.fps) : fps, codec, container: codec === 'vp9' ? 'webm' : 'mp4',
-          videoBitrate: quality === 'custom' ? bitrate : width >= 3840 && quality !== 'draft' ? 35000 : 0, crf, audioBitrate, burnCaptions: burn, speed: quality === 'high' ? 'quality' : quality === 'draft' ? 'fast' : 'balanced',
+          videoBitrate: quality === 'custom' ? bitrate : width >= 3840 && quality !== 'draft' ? 35000 : 0, crf, audioBitrate, burnCaptions: burn, hardware: !!encoder && hardware, speed: quality === 'high' ? 'quality' : quality === 'draft' ? 'fast' : 'balanced',
           range: useRange && range.end > range.start ? range : null, loudness, label: `${p?.label ?? 'Custom'} ${width}×${height}`,
         }
         // a snapshot of the project is sent with every render: edit freely while it renders, nothing you change later leaks in
@@ -87,6 +90,7 @@ export const ExportPanel: React.FC = () => {
           <div className="faint" style={{ fontSize: 11 }}>{out.width}×{out.height} · {quality === 'custom' ? `${bitrate} kbps` : `CRF ${crf}`}{quality === 'draft' ? ' · half resolution, fast' : ''}</div>
           {quality === 'custom' && <Slider label="Video kbps" value={bitrate} min={1000} max={80000} step={500} def={12000} onChange={setBitrate} />}
           <Select label="Codec" value={codec} options={[{ value: 'h264', label: 'H.264 (MP4) — most compatible' }, { value: 'h265', label: 'H.265 / HEVC (MP4) — smaller' }, { value: 'vp9', label: 'VP9 (WebM)' }]} onChange={(v) => setCodec(v as ExportOptions['codec'])} />
+          {encoder && codec !== 'vp9' && quality !== 'high' && <Toggle label="Use graphics hardware (faster, easier on the CPU)" on={hardware} onChange={setHardware} />}
           <Select label="Frame rate" value={String(fps)} options={[24, 25, 30, 50, 60].map((f) => ({ value: String(f), label: `${f} fps` }))} onChange={(v) => setFps(+v)} />
           <Select label="Loudness" value={loudness === null ? 'off' : String(loudness)} options={[{ value: 'off', label: 'Off — leave the mix as is' }, { value: '-14', label: '−14 LUFS — YouTube / TikTok / Reels' }, { value: '-16', label: '−16 LUFS — podcasts, Apple' }, { value: '-23', label: '−23 LUFS — broadcast (EBU R128)' }]} onChange={(v) => setLoudness(v === 'off' ? null : +v)} />
           {loudness !== null && <div className="faint" style={{ fontSize: 11 }}>Two-pass: the mix is measured first, then given one exact gain so speech, music and sound effects land at {loudness} LUFS without pumping (peaks stay under −1.5 dBTP).</div>}

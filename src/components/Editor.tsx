@@ -18,6 +18,7 @@ import { Modal } from './ui'
 import { useAutoCutout } from '../lib/autoCutout'
 import { RenderPill, useRenderQueue } from './RenderQueue'
 import { api } from '../api'
+import { VersionHistory } from './VersionHistory'
 import * as Ic from './icons'
 
 const RAIL: { id: Workspace; label: string; icon: React.FC<{ size?: number }> }[] = [
@@ -99,8 +100,19 @@ const TopBar: React.FC<{ onHelp: () => void }> = ({ onHelp }) => {
   const [name, setName] = useState(project.name)
   useEffect(() => setName(project.name), [project.name])
   const commit = () => { setEditing(false); const n = name.trim(); if (n && n !== project.name) useEditor.getState().mutate((p) => ({ ...p, name: n })) }
+  const conflict = useEditor((s) => s.conflict)
+  const [history, setHistory] = useState(false)
+  const keepMine = () => { api.overwriteNext(project.id); useEditor.setState({ conflict: false, saveState: 'dirty', project: { ...project } }) }
   return (
     <header className="topbar">
+      {history && <VersionHistory projectId={project.id} onClose={() => setHistory(false)} />}
+      {conflict && <Modal title="Saved in another window" onClose={() => {}}>
+        <p>This project was changed in another tab or window. Which version do you want to keep?</p>
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button className="btn" onClick={() => { useEditor.setState({ saveState: 'saved' }); location.reload() }}>Load the other version</button>
+          <button className="btn primary" onClick={keepMine}>Keep this one</button>
+        </div>
+      </Modal>}
       <div className="logo" onClick={() => { location.hash = '#/' }} title="All projects"><i>V</i>Virello</div>
       <span className="faint">/</span>
       {editing
@@ -112,6 +124,7 @@ const TopBar: React.FC<{ onHelp: () => void }> = ({ onHelp }) => {
       <button className="btn ghost icon" disabled={!canUndo} title="Undo (⌘Z)" onClick={() => useEditor.getState().undo()}><Ic.Undo size={16} /></button>
       <button className="btn ghost icon" disabled={!canRedo} title="Redo (⇧⌘Z)" onClick={() => useEditor.getState().redo()}><Ic.Redo size={16} /></button>
       <button className="btn ghost icon" title="Keyboard shortcuts" onClick={onHelp}><Ic.Keyboard size={16} /></button>
+      <button className="btn ghost sm" title="Earlier versions of this project" onClick={() => setHistory(true)}>History</button>
       <RenderPill />
       <button className="btn primary" onClick={() => useEditor.getState().setWorkspace('export')}><Ic.Export size={15} />Export</button>
     </header>

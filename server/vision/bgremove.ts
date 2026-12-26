@@ -10,6 +10,7 @@
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 import { FFMPEG } from '../ffmpeg'
+import { lowerPriority } from '../system'
 import { getSession, modelAvailable, ort } from './ort'
 import { rgbFrames } from './frames'
 
@@ -47,6 +48,7 @@ export async function removeBackground(o: BgRemoveOptions): Promise<{ previewPat
     '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-auto-alt-ref', '0', '-b:v', '0', '-crf', '26', '-deadline', 'realtime', '-cpu-used', '6', '-row-mt', '1', '-g', '15', previewPath,
     '-map', '[m2]', '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '10', '-preset', 'veryfast', '-movflags', '+faststart', mattePath]
   const enc = spawn(FFMPEG, args, { stdio: ['pipe', 'ignore', 'pipe'] })
+  lowerPriority(enc.pid)
   let encErr = ''
   enc.stderr.on('data', (d) => (encErr += d))
   const encDone = new Promise<number>((r) => enc.on('close', (c) => r(c ?? -1)))

@@ -1,6 +1,7 @@
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mkdirSync } from 'node:fs'
+import { CORES, MEMORY_GB } from './system'
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const DATA_DIR = resolve(process.env.VIRELLO_DATA_DIR ?? resolve(ROOT, 'data'))
@@ -13,7 +14,7 @@ export const LIMITS = {
   maxUploadBytes: Number(process.env.MAX_UPLOAD_MB ?? 4096) * 1024 * 1024,
   maxMediaPerProject: 200,
   maxExportPixels: 3840 * 2160,
-  maxConcurrentJobs: Number(process.env.MAX_CONCURRENT_JOBS ?? 2),
+  maxConcurrentJobs: Number(process.env.MAX_CONCURRENT_JOBS ?? (MEMORY_GB < 12 || CORES < 6 ? 1 : 2)),
   maxConcurrentExports: Number(process.env.MAX_CONCURRENT_EXPORTS ?? 1),
   maxBackgroundRemovalSeconds: Number(process.env.MAX_BGREMOVE_SECONDS ?? 600),
   maxTranscribeSeconds: Number(process.env.MAX_TRANSCRIBE_SECONDS ?? 3600),

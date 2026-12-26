@@ -7,16 +7,20 @@ export interface JobInfo {
   progress: number; message: string; result?: any; error?: string; createdAt: string
 }
 export interface ProjectSummary { id: string; name: string; createdAt: string; updatedAt: string; settings: ProjectSettings; clipCount: number; duration: number; thumb: string | null }
+export interface ProjectVersion { id: string; savedAt: string; name: string; clipCount: number; duration: number }
 export interface Health {
   ok: boolean
-  features: { gemini: boolean; openaiWhisper: boolean; whisperCpp: boolean; segmentationModel: boolean; detectionModel: boolean; faceModel: boolean; rnnoiseModel: boolean; fonts: { family: string; present: boolean }[] }
+  features: { gemini: boolean; openaiWhisper: boolean; whisperCpp: boolean; segmentationModel: boolean; detectionModel: boolean; faceModel: boolean; hardwareEncoder: string | null; rnnoiseModel: boolean; fonts: { family: string; present: boolean }[] }
   limits: Record<string, number>
 }
 
 export class ApiError extends Error { constructor(public status: number, message: string, public issues?: string[]) { super(message) } }
 
-async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const res = await fetch(url, { method, headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined, body: body !== undefined ? JSON.stringify(body) : undefined })
+/** project id → the saved state this window is editing, so it cannot silently overwrite another window's work */
+const revisions = new Map<string, string>()
+
+async function req<T>(method: string, url: string, body?: unknown, extra?: Record<string, string>): Promise<T> {
+  const res = await fetch(url, { method, headers: body !== undefined ? { 'Content-Type': 'application/json', ...extra } : extra, body: body !== undefined ? JSON.stringify(body) : undefined })
   const text = await res.text()
   let data: any = null
   try { data = text ? JSON.parse(text) : null } catch { /* not json */ }
@@ -28,8 +32,21 @@ export const api = {
   health: () => req<Health>('GET', '/api/health'),
   listProjects: () => req<ProjectSummary[]>('GET', '/api/projects'),
   createProject: (name: string, settings?: Partial<ProjectSettings>) => req<Project>('POST', '/api/projects', { name, settings }),
-  getProject: (id: string) => req<{ project: Project; media: Record<string, MediaAsset> }>('GET', `/api/projects/${id}`),
-  saveProject: (p: Project) => req<{ updatedAt: string }>('PUT', `/api/projects/${p.id}`, p),
+  async getProject(id: string) {
+    const out = await req<{ project: Project; media: Record<string, MediaAsset> }>('GET', `/api/projects/${id}`)
+    revisions.set(id, out.project.updatedAt)
+    return out
+  },
+  async saveProject(p: Project) {
+    const base = revisions.get(p.id)
+    const out = await req<{ updatedAt: string }>('PUT', `/api/projects/${p.id}`, p, base ? { 'X-Base-Revision': base } : undefined)
+    revisions.set(p.id, out.updatedAt)
+    return out
+  },
+  /** the next save replaces whatever is stored (the server keeps a copy of it) */
+  overwriteNext: (id: string) => { revisions.delete(id) },
+  versions: (id: string) => req<ProjectVersion[]>('GET', `/api/projects/${id}/versions`),
+  version: (id: string, v: string) => req<Project>('GET', `/api/projects/${id}/versions/${v}`),
   deleteProject: (id: string) => req('DELETE', `/api/projects/${id}`),
   duplicateProject: (id: string) => req<Project>('POST', `/api/projects/${id}/duplicate`),
 

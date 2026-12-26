@@ -375,6 +375,8 @@ export interface ExportRecord {
   url?: string
   size?: number
   durationMs?: number
+  /** which encoder made the file: 'software' or the hardware one */
+  encoder?: string
   /** 1-based place in the render queue while waiting (set by the API). */
   queuePosition?: number
 }
@@ -394,6 +396,8 @@ export const ExportOptionsSchema = z.object({
   range: z.object({ start: z.number().min(0), end: z.number().min(0) }).nullable(),
   /** Encoder effort: slower = smaller / cleaner file at the same CRF. Default "balanced" (x264 medium). */
   speed: z.enum(['fast', 'balanced', 'quality']).optional(),
+  /** Use the graphics-hardware encoder when this computer has a working one (not used for "quality"). */
+  hardware: z.boolean().optional(),
   /** Normalise the final mix to this integrated loudness (LUFS, e.g. −14 for social). Absent / null = untouched. */
   loudness: z.number().min(-30).max(-8).nullable().optional(),
   /** Human label for the export queue (e.g. “TikTok 1080×1920”). */
