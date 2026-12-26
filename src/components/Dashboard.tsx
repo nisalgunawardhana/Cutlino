@@ -3,6 +3,7 @@ import { api, type Health, type ProjectSummary } from '../api'
 import { PLATFORMS } from '@shared/formats'
 import { Modal, fmtDur } from './ui'
 import * as Ic from './icons'
+import { SettingsDialog } from './Settings'
 import { useEditor } from '../store/editor'
 
 export const Dashboard: React.FC = () => {
@@ -16,13 +17,18 @@ export const Dashboard: React.FC = () => {
   const refresh = useCallback(() => api.listProjects().then(setProjects).catch((e) => setErr(e.message)), [])
   useEffect(() => { refresh(); api.health().then(setHealth).catch(() => {}) }, [refresh])
 
+  const [settings, setSettings] = useState(false)
   const open = (id: string) => { location.hash = `#/p/${id}` }
   return (
     <div className="dash"><div className="dash-inner">
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 28 }}>
         <div className="logo" style={{ fontSize: 20 }}><i style={{ width: 30, height: 30, borderRadius: 9, fontSize: 16 }}>V</i>Virello Studio</div>
-        <button className="btn primary" onClick={() => setCreating(true)}><Ic.Plus size={15} />New project</button>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn" onClick={() => setSettings(true)}>Settings</button>
+          <button className="btn primary" onClick={() => setCreating(true)}><Ic.Plus size={15} />New project</button>
+        </div>
       </div>
+      {settings && <SettingsDialog onClose={() => { setSettings(false); api.health().then(setHealth).catch(() => {}) }} />}
       <h1 style={{ fontSize: 26, letterSpacing: '-.02em', margin: '0 0 6px' }}>Projects</h1>
       <p className="muted" style={{ margin: '0 0 22px' }}>AI-assisted video editing for TikTok, Reels, Shorts and YouTube — English and සිංහල captions included.</p>
 

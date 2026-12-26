@@ -16,6 +16,8 @@ export interface Health {
 export type ChatProvider = 'gemini' | 'claude' | 'codex'
 export interface AgentStatus { id: 'claude' | 'codex'; installed: boolean; signedIn: boolean; detail: string }
 
+export interface KeyStatus { name: 'GEMINI_API_KEY' | 'OPENAI_API_KEY'; set: boolean; ends: string; source: 'app' | 'env' | null }
+
 export class ApiError extends Error { constructor(public status: number, message: string, public issues?: string[]) { super(message) } }
 
 /** project id → the saved state this window is editing, so it cannot silently overwrite another window's work */
@@ -31,6 +33,8 @@ async function req<T>(method: string, url: string, body?: unknown, extra?: Recor
 }
 
 export const api = {
+  keys: () => req<KeyStatus[]>('GET', '/api/settings/keys'),
+  saveKeys: (patch: Partial<Record<KeyStatus['name'], string>>) => req<KeyStatus[]>('PUT', '/api/settings/keys', patch),
   health: () => req<Health>('GET', '/api/health'),
   listProjects: () => req<ProjectSummary[]>('GET', '/api/projects'),
   createProject: (name: string, settings?: Partial<ProjectSettings>) => req<Project>('POST', '/api/projects', { name, settings }),

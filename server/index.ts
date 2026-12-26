@@ -7,6 +7,10 @@ import { ai } from './routes/ai'
 import { tools } from './routes/tools'
 import { audio, PREVIEW_DIR } from './routes/audio'
 import { exportsStore } from './store'
+import { loadSettings } from './settings'
+import { settings } from './routes/settings'
+
+loadSettings() // API keys typed into the app
 
 // renders that were running when the server stopped can never finish — say so instead of showing them as “running” forever
 for (const r of exportsStore.list()) if (r.status === 'running' || r.status === 'queued') exportsStore.upsert({ ...r, status: 'error', error: 'Interrupted — the server was restarted while this was rendering. Render it again.' })
@@ -25,6 +29,7 @@ app.use((req, res, next) => {
 })
 
 app.use('/api', core)
+app.use('/api/settings', settings)
 app.use('/api/ai', ai)
 app.use('/api/tools', tools)
 app.use('/api/audio', audio)

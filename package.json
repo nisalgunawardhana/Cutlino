@@ -18,7 +18,8 @@
     "social": "node scripts/social-anim.mjs",
     "smoke:render": "tsx scripts/smoke-render.ts",
     "smoke:features": "tsx scripts/smoke-features.ts",
-    "smoke:vision": "tsx scripts/smoke-vision.ts"
+    "smoke:vision": "tsx scripts/smoke-vision.ts",
+    "dist": "node desktop/build.mjs"
   },
   "dependencies": {
     "@ffprobe-installer/ffprobe": "^2.1.2",
@@ -43,6 +44,9 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "concurrently": "^10.0.7",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "playwright-core": "^1.65.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

@@ -22,6 +22,7 @@ import { useAutoBackdrop } from '../lib/autoBackdrop'
 import { RenderPill, useRenderQueue } from './RenderQueue'
 import { api } from '../api'
 import { VersionHistory } from './VersionHistory'
+import { SettingsDialog } from './Settings'
 import * as Ic from './icons'
 
 const RAIL: { id: Workspace; label: string; icon: React.FC<{ size?: number }> }[] = [
@@ -107,10 +108,12 @@ const TopBar: React.FC<{ onHelp: () => void }> = ({ onHelp }) => {
   const commit = () => { setEditing(false); const n = name.trim(); if (n && n !== project.name) useEditor.getState().mutate((p) => ({ ...p, name: n })) }
   const conflict = useEditor((s) => s.conflict)
   const [history, setHistory] = useState(false)
+  const [settings, setSettings] = useState(false)
   const chatOpen = useChat((s) => s.open)
   const keepMine = () => { api.overwriteNext(project.id); useEditor.setState({ conflict: false, saveState: 'dirty', project: { ...project } }) }
   return (
     <header className="topbar">
+      {settings && <SettingsDialog onClose={() => setSettings(false)} />}
       {history && <VersionHistory projectId={project.id} onClose={() => setHistory(false)} />}
       {conflict && <Modal title="Saved in another window" onClose={() => {}}>
         <p>This project was changed in another tab or window. Which version do you want to keep?</p>
@@ -131,6 +134,7 @@ const TopBar: React.FC<{ onHelp: () => void }> = ({ onHelp }) => {
       <button className="btn ghost icon" disabled={!canRedo} title="Redo (⇧⌘Z)" onClick={() => useEditor.getState().redo()}><Ic.Redo size={16} /></button>
       <button className="btn ghost icon" title="Keyboard shortcuts" onClick={onHelp}><Ic.Keyboard size={16} /></button>
       <button className="btn ghost sm" title="Earlier versions of this project" onClick={() => setHistory(true)}>History</button>
+      <button className="btn ghost sm" title="API keys" onClick={() => setSettings(true)}>Settings</button>
       <button className={`btn ${chatOpen ? 'primary' : ''}`} title="AI chat" aria-pressed={chatOpen} onClick={() => useChat.getState().setOpen(!chatOpen)}><Ic.Sparkle size={15} />AI chat</button>
       <RenderPill />
       <button className="btn primary" onClick={() => useEditor.getState().setWorkspace('export')}><Ic.Export size={15} />Export</button>

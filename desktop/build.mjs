@@ -1,0 +1,75 @@
+// Makes the installers.  npm run dist            → for the computer you are on
+//                        npm run dist -- win     → Windows (x64) installer
+//                        npm run dist -- mac     → macOS (this processor) disk image; only on a Mac
+import { execFileSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { build as bundle } from 'esbuild'
+import { build as pack } from 'electron-builder'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const host = process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'win' : 'linux'
+const target = process.argv[2] ?? host
+const platform = { mac: 'darwin', win: 'win32', linux: 'linux' }[target]
+if (!platform) throw new Error('Use: npm run dist -- mac | win | linux')
+if (target === 'mac' && host !== 'mac') throw new Error('A Mac app can only be built on a Mac')
+const arch = process.argv[3] ?? (target === 'win' ? 'x64' : process.arch)
+
+const stage = join(root, 'release', `stage-${target}-${arch}`)
+const run = (cmd, args, cwd, env = {}) => execFileSync(cmd, args, { cwd, stdio: 'inherit', env: { ...process.env, ...env }, shell: process.platform === 'win32' && cmd === 'npm' })
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+
+console.log(`\n▸ Building the page`)
+run('npm', ['run', 'build'], root)
+run(process.execPath, [join(root, 'scripts', 'setup-assets.mjs')], root) // fonts and models that are missing
+
+console.log(`\n▸ Collecting the app for ${target} ${arch}`)
+rmSync(stage, { recursive: true, force: true })
+mkdirSync(stage, { recursive: true })
+for (const dir of ['dist', 'fonts', 'models', 'assets', 'desktop']) cpSync(join(root, dir), join(stage, dir), { recursive: true, filter: (f) => !f.endsWith('build.mjs') })
+
+// these three carry programs or native code, so they are installed for the target; everything else is bundled
+const native = ['ffmpeg-static', '@ffprobe-installer/ffprobe', 'onnxruntime-node']
+await bundle({
+  entryPoints: { server: join(root, 'server/index.ts'), mcp: join(root, 'server/mcp.ts') },
+  outdir: join(stage, 'dist-server'), outExtension: { '.js': '.mjs' }, bundle: true, platform: 'node', format: 'esm', target: 'node22',
+  external: native, logLevel: 'warning',
+  banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
+})
+writeFileSync(join(stage, 'package.json'), JSON.stringify({
+  name: pkg.name, productName: 'Virello Studio', version: pkg.version, description: 'Video editor', author: 'Virello Studio', type: 'module', main: 'desktop/main.mjs',
+  dependencies: Object.fromEntries(native.map((n) => [n, pkg.dependencies[n]])),
+}, null, 2))
+run('npm', ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', `--os=${platform}`, `--cpu=${arch}`], stage)
+// download FFmpeg for the target (its install step, run by hand because other install scripts stay off)
+run(process.execPath, ['install.js'], join(stage, 'node_modules', 'ffmpeg-static'), { npm_config_platform: platform, npm_config_arch: arch })
+// the model runtime ships every platform: keep only the one being built
+const bin = join(stage, 'node_modules', 'onnxruntime-node', 'bin')
+for (const napi of readdirSync(bin)) for (const os of readdirSync(join(bin, napi))) {
+  if (os !== platform) rmSync(join(bin, napi, os), { recursive: true, force: true })
+  else for (const cpu of readdirSync(join(bin, napi, os))) if (cpu !== arch) rmSync(join(bin, napi, os, cpu), { recursive: true, force: true })
+}
+const ffmpeg = join(stage, 'node_modules', 'ffmpeg-static', platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg')
+if (!existsSync(ffmpeg)) throw new Error(`FFmpeg was not downloaded: ${ffmpeg}`)
+
+console.log(`\n▸ Making the installer`)
+await pack({
+  projectDir: stage,
+  [target]: [],
+  [arch]: true,
+  publish: 'never',
+  config: {
+    appId: 'studio.virello.app', productName: 'Virello Studio', asar: false, npmRebuild: false,
+    electronVersion: JSON.parse(readFileSync(join(root, 'node_modules/electron/package.json'), 'utf8')).version,
+    directories: { output: join(root, 'release'), buildResources: join(root, 'desktop', 'icon') },
+    files: ['**/*'],
+    artifactName: 'Virello-Studio-${version}-${os}-${arch}.${ext}',
+    // "-" = signed for this computer only (no paid Apple certificate)
+    mac: { target: 'dmg', identity: '-', hardenedRuntime: false, category: 'public.app-category.video', extendInfo: { NSMicrophoneUsageDescription: 'Virello Studio records your voiceover.' } },
+    win: { target: 'nsis', signAndEditExecutable: host === 'win' },
+    nsis: { oneClick: false, allowToChangeInstallationDirectory: true },
+    linux: { target: 'AppImage', category: 'AudioVideo' },
+  },
+})
+console.log(`\n✓ Installer is in ${join(root, 'release')}`)

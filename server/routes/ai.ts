@@ -5,7 +5,7 @@ import { nanoid } from 'nanoid'
 import { z } from 'zod'
 import { ProjectSchema, type Cutout, type Project } from '../../shared/types'
 import { clipEnd } from '../../shared/timeline'
-import { LIMITS, ROOT, TMP_DIR, env } from '../config'
+import { DATA_DIR, LIMITS, ROOT, TMP_DIR, env } from '../config'
 import { getJob, submitJob } from '../jobs'
 import { ingestFile } from '../media'
 import { HttpError, media as mediaStore, mediaDir, projects } from '../store'
@@ -268,13 +268,21 @@ ai.get('/mcp-config', wrap((_req, res) => {
   const node = (process.env.PATH ?? '').split(delimiter).map((d) => join(d, process.platform === 'win32' ? 'node.exe' : 'node'))
     .find((f) => { try { return realpathSync(f) === process.execPath } catch { return false } }) ?? process.execPath
   const args = [resolve(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), resolve(ROOT, 'server', 'mcp.ts')]
-  const vars = { ...(process.env.PORT ? { PORT: process.env.PORT } : {}) }
-  const shell = [node, ...args].map((a) => `"${a}"`).join(' ')
+  let vars: Record<string, string> = process.env.PORT ? { PORT: process.env.PORT } : {}
+  let command = node
+  const exe = process.env.VIRELLO_DESKTOP_EXE
+  if (exe) {
+    command = exe
+    args.splice(0, args.length, resolve(ROOT, 'dist-server', 'mcp.mjs'))
+    vars = { ...vars, ELECTRON_RUN_AS_NODE: '1', VIRELLO_DATA_DIR: DATA_DIR }
+  }
+  const flags = exe ? Object.entries(vars).map(([k, v]) => `--env ${k}="${v}" `).join('') : ''
+  const shell = [command, ...args].map((a) => `"${a}"`).join(' ')
   res.json({
-    claudeDesktop: JSON.stringify({ mcpServers: { 'virello-studio': { command: node, args, ...(Object.keys(vars).length ? { env: vars } : {}) } } }, null, 2),
+    claudeDesktop: JSON.stringify({ mcpServers: { 'virello-studio': { command, args, ...(Object.keys(vars).length ? { env: vars } : {}) } } }, null, 2),
     claudeDesktopFile: process.platform === 'win32' ? '%APPDATA%\\Claude\\claude_desktop_config.json' : '~/Library/Application Support/Claude/claude_desktop_config.json',
-    claudeCode: `claude mcp add virello-studio -- ${shell}`,
-    codex: `codex mcp add virello-studio -- ${shell}`,
+    claudeCode: `claude mcp add virello-studio ${flags}-- ${shell}`,
+    codex: `codex mcp add virello-studio ${flags}-- ${shell}`,
   })
 }))
 
