@@ -34,7 +34,7 @@ export const SettingsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) =
             </label>
           )
         })}
-        <div className="faint" style={{ fontSize: 11 }}>Keys are stored as plain text in your data folder on this computer and sent only to their own service.</div>
+        <div className="faint" style={{ fontSize: 11 }}>Keys stay on this computer (encrypted in the installed app) and are sent only to their own service.</div>
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>Close</button>
           <button className="btn primary" disabled={!Object.values(typed).some((v) => v?.trim())} onClick={() => save(Object.fromEntries(Object.entries(typed).filter(([, v]) => v?.trim())), 'Saved')}>Save</button>

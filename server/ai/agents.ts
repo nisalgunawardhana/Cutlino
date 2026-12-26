@@ -7,6 +7,7 @@ import { execFile, spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
+import { nodeScriptEnv } from '../desktop'
 import { HttpError } from '../store'
 import type { InlinePart } from './gemini'
 
@@ -65,8 +66,8 @@ export function agentLogo(id: AgentId): string | null {
 /** The child gets no API keys, so it can only use the signed-in account. */
 function childEnv(): NodeJS.ProcessEnv {
   const out = { ...process.env }
-  for (const k of Object.keys(out)) if (/^(CLAUDECODE|CLAUDE_CODE_.*|CLAUDE_AGENT_.*|ANTHROPIC_.*|OPENAI_.*|CODEX_API_KEY|CODEX_ACCESS_TOKEN|GEMINI_.*|GOOGLE_API_KEY|VIRELLO_API_TOKEN)$/.test(k)) delete out[k]
-  return out
+  for (const k of Object.keys(out)) if (/^(CLAUDECODE|CLAUDE_CODE_.*|CLAUDE_AGENT_.*|ANTHROPIC_.*|OPENAI_.*|CODEX_API_KEY|CODEX_ACCESS_TOKEN|GEMINI_.*|GOOGLE_API_KEY|VIRELLO_API_TOKEN|VIRELLO_KEY_SECRET)$/.test(k)) delete out[k]
+  return Object.assign(out, nodeScriptEnv)
 }
 
 const quick = (bin: Bin, args: string[]) => new Promise<{ ok: boolean; out: string }>((res) => {

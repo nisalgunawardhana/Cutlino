@@ -1,11 +1,11 @@
 import { Router } from 'express'
-import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { delimiter, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { nanoid } from 'nanoid'
 import { z } from 'zod'
 import { ProjectSchema, type Cutout, type Project } from '../../shared/types'
 import { clipEnd } from '../../shared/timeline'
-import { DATA_DIR, LIMITS, ROOT, TMP_DIR, env } from '../config'
+import { LIMITS, TMP_DIR, env } from '../config'
 import { getJob, submitJob } from '../jobs'
 import { ingestFile } from '../media'
 import { HttpError, media as mediaStore, mediaDir, projects } from '../store'
@@ -24,6 +24,7 @@ import { autoEnhance, detectScenes, detectSilence } from '../vision/analysis'
 import { matchLook } from '../vision/match'
 import { modelAvailable } from '../vision/ort'
 import { wrap, pid } from './core'
+import { DESKTOP_EXE, mcpLaunch } from '../desktop'
 
 export const ai = Router()
 
@@ -224,7 +225,7 @@ ai.post('/silence', wrap((req, res) => {
 ai.post('/background-image', wrap((req, res) => {
   limit(`img:${req.ip}`, 8)
   const b = z.object({ prompt: z.string().min(3).max(500), width: z.number().int().min(64).max(7680), height: z.number().int().min(64).max(4320) }).parse(req.body)
-  if (!env.geminiKey()) throw new HttpError(503, 'Image generation needs GEMINI_API_KEY (or another provider) configured on the server.')
+  if (!env.geminiKey()) throw new HttpError(503, 'Image generation needs a Gemini API key. Add it in Settings.')
   const orientation = b.height > b.width * 1.2 ? 'vertical portrait 9:16' : b.width > b.height * 1.2 ? 'horizontal landscape 16:9' : 'square'
   const job = submitJob('bg-image', 'Generating background', async (ctx) => {
     ctx.progress(0.1, 'Asking the image model…')
@@ -264,19 +265,8 @@ ai.post('/agents/:id/login', wrap(async (req, res) => {
 // ───────── outside apps (MCP) ─────────
 /** What to paste into each app so it can start server/mcp.ts. */
 ai.get('/mcp-config', wrap((_req, res) => {
-  // prefer the `node` on PATH that points at this one: it survives upgrades (Homebrew moves the real folder each time)
-  const node = (process.env.PATH ?? '').split(delimiter).map((d) => join(d, process.platform === 'win32' ? 'node.exe' : 'node'))
-    .find((f) => { try { return realpathSync(f) === process.execPath } catch { return false } }) ?? process.execPath
-  const args = [resolve(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), resolve(ROOT, 'server', 'mcp.ts')]
-  let vars: Record<string, string> = process.env.PORT ? { PORT: process.env.PORT } : {}
-  let command = node
-  const exe = process.env.VIRELLO_DESKTOP_EXE
-  if (exe) {
-    command = exe
-    args.splice(0, args.length, resolve(ROOT, 'dist-server', 'mcp.mjs'))
-    vars = { ...vars, ELECTRON_RUN_AS_NODE: '1', VIRELLO_DATA_DIR: DATA_DIR }
-  }
-  const flags = exe ? Object.entries(vars).map(([k, v]) => `--env ${k}="${v}" `).join('') : ''
+  const { command, args, env: vars } = mcpLaunch()
+  const flags = DESKTOP_EXE ? Object.entries(vars).map(([k, v]) => `--env ${k}="${v}" `).join('') : ''
   const shell = [command, ...args].map((a) => `"${a}"`).join(' ')
   res.json({
     claudeDesktop: JSON.stringify({ mcpServers: { 'virello-studio': { command, args, ...(Object.keys(vars).length ? { env: vars } : {}) } } }, null, 2),

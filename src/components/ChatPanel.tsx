@@ -84,7 +84,7 @@ const Connection: React.FC<{ provider: ChatProvider; health: Health | null; agen
     <div className="ai-connect">
       <Logo id="gemini" size={44} />
       <h3>Add a Gemini key</h3>
-      <p>Put <span className="kbd">GEMINI_API_KEY=…</span> in the <span className="kbd">.env</span> file and restart. Or choose Claude or ChatGPT above, which need no key.</p>
+      <p>Add a Gemini key in <b>Settings</b> (top bar). Or choose Claude or ChatGPT above, which need no key.</p>
     </div>
   )
   const name = nameOf(provider)

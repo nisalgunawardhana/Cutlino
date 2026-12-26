@@ -122,7 +122,7 @@ const BackgroundTool: React.FC<{ clip?: Clip; busy: string | null; wrap: (l: str
       {kind === 'gradient' && <><ColorField label="From" value={from} onChange={setFrom} /><ColorField label="To" value={to} onChange={setTo} /><Slider label="Angle" value={angle} min={0} max={360} step={1} def={135} onChange={setAngle} /></>}
       {kind === 'media' && (imgs.length ? <select className="select" value={mediaId} onChange={(e) => setMediaId(e.target.value)}><option value="">Choose from library…</option>{imgs.map((m) => <option key={m.id} value={m.id}>{m.kind === 'image' ? '🖼' : '🎞'} {m.name}</option>)}</select> : <div className="faint">Import an image or video in Media first.</div>)}
       {kind === 'ai' && <>
-        {!geminiOk && <div className="note warn">Needs <span className="kbd">GEMINI_API_KEY</span> on the server (image model: <span className="kbd">GEMINI_IMAGE_MODEL</span>).</div>}
+        {!geminiOk && <div className="note warn">Needs a Gemini key. Add it in <b>Settings</b> (top bar).</div>}
         <textarea className="textarea" rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Describe the background scene…" />
         <div className="chips">{BG_PRESETS.map((p) => <button key={p} className={`chip ${prompt === p ? 'active' : ''}`} onClick={() => setPrompt(p)}>{p.split(',')[0].replace(/ with .*/, '')}</button>)}</div>
         <div className="faint" style={{ fontSize: 11 }}>Only the empty background is generated; your subject comes from the original footage, so identity and appearance are unchanged.</div>

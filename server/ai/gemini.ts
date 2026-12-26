@@ -6,7 +6,7 @@ let client: GoogleGenAI | null = null
 let clientKey = ''
 export function gemini(): GoogleGenAI {
   const key = env.geminiKey()
-  if (!key) throw new HttpError(503, 'Gemini is not configured. Set GEMINI_API_KEY in .env (server-side only).')
+  if (!key) throw new HttpError(503, 'Gemini is not configured. Add your Gemini API key in Settings.')
   if (!client || clientKey !== key) { client = new GoogleGenAI({ apiKey: key }); clientKey = key }
   return client
 }

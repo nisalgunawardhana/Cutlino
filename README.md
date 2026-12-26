@@ -95,6 +95,16 @@ The chat opens on the right. Choose who answers:
 
 **Claude Desktop (MCP).** Open *Connect Claude Desktop* at the bottom of the chat and paste the shown block into Claude Desktop's config. `server/mcp.ts` gives it `list_projects`, `get_project`, `get_frames`, `get_editing_guide` and `apply_edits`. Virello must be running; an open editor shows outside changes within a few seconds as one undo step, and the version replaced is kept in History. Captions, background removal and other long jobs can only be started inside Virello.
 
+## Desktop app (macOS and Windows)
+
+```
+npm run dist -- mac   # .dmg for Apple Silicon Macs (run on a Mac)
+npm run dist -- win   # .exe installer for 64-bit Windows
+```
+
+Installers are written to `release/`. Install steps for users are in [desktop/INSTALL.md](desktop/INSTALL.md).
+All code used only by the app is in `desktop/` and `server/desktop.ts`.
+
 ## Effects and editing tools
 
 | Feature | Where |

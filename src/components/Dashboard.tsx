@@ -75,8 +75,8 @@ export const Dashboard: React.FC = () => {
 const Capabilities: React.FC<{ health: Health }> = ({ health }) => {
   const f = health.features
   const items = [
-    { ok: f.gemini, label: 'Gemini (assistant, captions, backgrounds)', hint: 'set GEMINI_API_KEY' },
-    { ok: f.openaiWhisper, label: 'Whisper API (captions)', hint: 'set OPENAI_API_KEY' },
+    { ok: f.gemini, label: 'Gemini (assistant, captions, backgrounds)', hint: 'add a key in Settings' },
+    { ok: f.openaiWhisper, label: 'Whisper API (captions)', hint: 'add a key in Settings' },
     { ok: f.segmentationModel, label: 'Background removal model', hint: 'npm run setup' },
     { ok: f.detectionModel, label: 'Object detection model', hint: 'npm run setup' },
   ]

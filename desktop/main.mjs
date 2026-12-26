@@ -4,6 +4,8 @@ import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { fullPath } from './path.mjs'
+import { keySecret } from './secret.mjs'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 /** A port of its own, so it does not clash with `npm run dev`, and stays the same for MCP clients. */
@@ -22,7 +24,7 @@ async function startServer() {
   const port = (await free(PREFERRED_PORT)) ?? (await free(0))
   server = utilityProcess.fork(join(root, 'dist-server', 'server.mjs'), [], {
     stdio: 'pipe', serviceName: 'Virello server',
-    env: { ...process.env, PORT: String(port), VIRELLO_DATA_DIR: data, VIRELLO_DESKTOP_EXE: process.execPath },
+    env: { ...process.env, PATH: await fullPath(), PORT: String(port), VIRELLO_DATA_DIR: data, VIRELLO_DESKTOP_EXE: process.execPath, VIRELLO_KEY_SECRET: keySecret(app.getPath('userData')) },
   })
   for (const stream of [server.stdout, server.stderr]) stream?.on('data', (d) => appendFileSync(log, d))
   let dead = false

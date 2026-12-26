@@ -76,7 +76,7 @@ const Generate: React.FC<{ compact?: boolean }> = ({ compact }) => {
       <Select label="Language" value={lang} options={LANGUAGES.map((l) => ({ value: l.code, label: l.label }))} onChange={setLang} />
       <Select label="Engine" value={provider} options={[{ value: 'auto', label: `Auto${firstAvail ? ` (${firstAvail.label})` : ''}` }, ...providers.map((p) => ({ value: p.id, label: `${p.label}${p.available ? '' : ' — not configured'}` }))]} onChange={setProvider} />
       {cur && <div className={`note ${cur.available ? '' : 'warn'}`}>{cur.note}</div>}
-      {providers.length > 0 && !firstAvail && <div className="note warn">No transcription engine is configured. Add <span className="kbd">GEMINI_API_KEY</span> (recommended for Sinhala) or <span className="kbd">OPENAI_API_KEY</span> to <span className="kbd">.env</span> and restart the server, or set up whisper.cpp for offline use.</div>}
+      {providers.length > 0 && !firstAvail && <div className="note warn">No transcription engine is configured. Add a Gemini key (recommended for Sinhala) or an OpenAI key in <b>Settings</b> (top bar).</div>}
       <Toggle label="Keep filler words (um, uh…)" on={verbatim} onChange={setVerbatim} />
       {verbatim && <div className="faint" style={{ fontSize: 11 }}>Writes down every hesitation exactly as spoken so the <b>Polish → Filler words</b> tool can find and cut them. Turn it off for clean subtitles.</div>}
       <Select label="Transcribe" value={scope} options={[{ value: 'all', label: 'All speech clips' }, { value: 'selected', label: `Selected clips (${selection.length})` }]} onChange={(v) => setScope(v as 'all' | 'selected')} />
