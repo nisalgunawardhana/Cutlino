@@ -2,7 +2,6 @@ import { existsSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSyn
 import { resolve } from 'node:path'
 import { DATA_DIR } from './config'
 import { ProjectSchema, type ExportRecord, type MediaAsset, type Project } from '../shared/types'
-import { TemplateSchema, type Template } from '../shared/templates'
 
 const safeId = (id: string) => {
   if (!/^[A-Za-z0-9_-]{3,64}$/.test(id)) throw new HttpError(400, 'Invalid id')
@@ -111,18 +110,3 @@ export const exportsStore = {
   remove(id: string) { writeJsonAtomic(exportsFile, exportsStore.list().filter((x) => x.id !== id)) },
 }
 export const exportDir = (id: string) => resolve(DATA_DIR, 'exports', safeId(id))
-
-// ───────── templates ─────────
-const templatesFile = resolve(DATA_DIR, 'templates.json')
-export const templates = {
-  list(): Template[] { return (readJson<unknown[]>(templatesFile) ?? []).map((t) => TemplateSchema.safeParse(t)).filter((r) => r.success).map((r) => r.data!) },
-  save(t: Template): Template {
-    const parsed = TemplateSchema.parse(t)
-    const all = templates.list()
-    const i = all.findIndex((x) => x.id === parsed.id)
-    if (i >= 0) all[i] = parsed; else all.unshift(parsed)
-    writeJsonAtomic(templatesFile, all.slice(0, 100))
-    return parsed
-  },
-  remove(id: string) { writeJsonAtomic(templatesFile, templates.list().filter((x) => x.id !== id)) },
-}

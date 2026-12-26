@@ -4,11 +4,13 @@ import { monotoneCurve } from '@shared/grade'
 import { clipEnd } from '@shared/timeline'
 import { api } from '../api'
 import { useEditor } from '../store/editor'
-import { Group, Section, Slider, Select, Toggle } from './ui'
+import { Group, InfoTip, Slider, Select, Toggle, ToolCard } from './ui'
 import { LookStage, LookTemplates } from './LookTemplates'
 import { mainTrackId } from '@shared/magnet'
 import { matchLookToReference } from '../lib/aiJobs'
 import * as Ic from './icons'
+import { HslPanel } from './HslPanel'
+import { Scopes } from './Scopes'
 
 const txn = { onStart: () => useEditor.getState().beginTxn(), onEnd: () => useEditor.getState().endTxn() }
 
@@ -17,7 +19,7 @@ function useTargets() {
   const project = useEditor((s) => s.project)!
   const selection = useEditor((s) => s.selection)
   const picture = (c: Clip | undefined): c is Clip => !!c && (c.type === 'video' || c.type === 'image')
-  const selected = selection.map((id) => project.clips.find((c) => c.id === id)).filter(picture)
+  const selected = selection.map((id) => project.clips.find((c) => c.id === id)).filter((c): c is Clip => c?.type === 'video' || c?.type === 'image' || c?.type === 'adjustment')
   const under = useEditor((s) => {
     const main = mainTrackId(project)
     return project.clips.find((c) => c.trackId === main && picture(c) && s.playhead >= c.start && s.playhead < clipEnd(c))?.id
@@ -63,6 +65,8 @@ export const ColorPanel: React.FC = () => {
         {tab !== 'templates' && !clips.length && <div className="empty">Add a video or image to the timeline first.</div>}
         {tab === 'adjust' && clips.length > 0 && <>
           <Basic g={g} set={set} />
+          <Group title="HSL (one colour)" changed={!!g.hsl && Object.values(g.hsl).some((v) => v && (v.h || v.s || v.l))} onReset={() => set({ hsl: {} })}><HslPanel g={g} set={set} /></Group>
+          <ScopesGroup />
           <Group title="Curves" changed={Object.values(g.curves).some((c) => c.length)} onReset={() => set({ curves: defaultGrade().curves })}><Curves g={g} set={set} ids={ids} /></Group>
           <Group title="Colour wheels" changed={JSON.stringify(g.wheels) !== JSON.stringify(defaultGrade().wheels)} onReset={() => set({ wheels: defaultGrade().wheels })}><Wheels g={g} set={set} /></Group>
           <Group title="LUT (.cube)" changed={!!g.lut} onReset={() => set({ lut: null })}><Lut g={g} set={set} /></Group>
@@ -82,16 +86,20 @@ export const ColorPanel: React.FC = () => {
 const StudioQuality: React.FC<{ g: ColorGrade; ids: string[] }> = ({ g, ids }) => {
   const fxPreview = useEditor((s) => s.fxPreview)
   const d = useEditor((s) => s.dispatch)
-  const setW = useEditor((s) => s.setWorkspace)
   return (
-    <Section title="Studio quality">
-      <button className="btn primary" disabled={!ids.length} onClick={() => d({ action: 'apply_preset', target: ids, preset: 'studio-clean' })}><Ic.Wand size={14} />Studio Clean (one click)</button>
-      <div className="faint" style={{ fontSize: 11 }}>Brighter exposure, neutral white balance, lifted shadows, light sharpening and noise reduction. Combine with <b>Auto enhance</b> above for footage that is dim or has a colour cast.</div>
+    <ToolCard icon={<Ic.Sun size={15} />} title="Studio quality" info={<>
+      <p><b>Studio Clean</b> brightens exposure, neutralises white balance, lifts shadows and adds light sharpening and noise reduction. Run Auto enhance too if footage is dim or has a colour cast.</p>
+      <p>A grade can’t add real detail: focus, motion blur and resolution come from the original footage.</p>
+    </>}>
+      <button className="btn primary" disabled={!ids.length} onClick={() => d({ action: 'apply_preset', target: ids, preset: 'studio-clean' })}><Ic.Wand size={14} />Studio Clean</button>
       <Slider label="Noise reduction" value={g.denoise ?? 0} min={0} max={1} step={0.05} def={0} onChange={(v) => d({ action: 'adjust_color', target: ids, settings: { denoise: v, preset: g.preset } })} {...txn} />
       <Slider label="Sharpness" value={g.sharpness} min={0} max={1} step={0.02} def={0} onChange={(v) => d({ action: 'adjust_color', target: ids, settings: { sharpness: v, preset: g.preset } })} {...txn} />
-      <Toggle label="Live preview of noise reduction &amp; sharpening" on={fxPreview} onChange={(v) => useEditor.getState().setFxPreview(v)} />
-      <div className="faint" style={{ fontSize: 11 }}>The preview <b>approximates</b> noise reduction (a light smoothing), sharpening, clarity and glow so you can judge the amount; the exported video uses FFmpeg's full-quality versions (hqdn3d, unsharp). Switch the preview off if playback stutters. For the cleanest file choose <b>High</b> quality in <a href="#" onClick={(e) => { e.preventDefault(); setW('export') }} style={{ color: 'var(--accent-2)' }}>Export</a>. A grade can’t add real detail: focus, motion blur and camera resolution come from the original footage.</div>
-    </Section>
+      <div className="tool-option">
+        <span className="label">Live preview</span>
+        <InfoTip label="Live preview">The preview approximates noise reduction, sharpening, clarity and glow. Export uses full-quality filters; choose High quality for the cleanest file. Turn this off if playback stutters.</InfoTip>
+        <Toggle on={fxPreview} onChange={(v) => useEditor.getState().setFxPreview(v)} />
+      </div>
+    </ToolCard>
   )
 }
 
@@ -121,22 +129,22 @@ const MatchLook: React.FC<{ ids: string[] }> = ({ ids }) => {
     setBusy(false)
   }
   return (
-    <Section title="Match a reference look">
-      <div className="faint" style={{ fontSize: 11 }}>Pick a still (or video) with the look you want — e.g. a frame from a video you like. Virello compares its exposure, white balance and contrast with your clip and builds matching R/G/B curves.</div>
+    <ToolCard icon={<Ic.Palette size={15} />} title="Match a look" info={<>
+      <p>Pick a still or video with the look you want. Its exposure, white balance and contrast are matched to your clip with R/G/B curves, editable under Basic edit → Curves.</p>
+      <p>Saturation, sharpening and vignette are kept. Works best with a similar scene. Lower strength keeps more of the original.</p>
+    </>}>
       <div className="row" style={{ gap: 6 }}>
-        <select className="select grow" value={ref} onChange={(e) => setRef(e.target.value)} style={{ height: 28 }}>
+        <select className="select grow" aria-label="Reference" value={ref} onChange={(e) => setRef(e.target.value)}>
           <option value="">Choose a reference…</option>
           {refs.map((m) => m && <option key={m.id} value={m.id}>{m.kind === 'image' ? '🖼' : '🎞'} {m.name}</option>)}
         </select>
-        <button className="btn sm" onClick={() => file.current?.click()}>Upload…</button>
+        <button className="btn icon" title="Upload a reference" aria-label="Upload a reference" onClick={() => file.current?.click()}><Ic.Upload size={14} /></button>
         <input ref={file} type="file" hidden accept="image/*,video/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = '' }} />
       </div>
       <Slider label="Strength" value={strength} min={0} max={1} step={0.05} def={0.75} onChange={setStrength} />
-      <button className="btn primary" disabled={busy || !ref || !ids.length} onClick={go}>{busy ? 'Matching…' : 'Match look to selected clip'}</button>
-      {!ids.length && <div className="faint" style={{ fontSize: 11 }}>Select a video clip on the timeline first.</div>}
-      {notes && <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11.5, color: 'var(--text-2)' }}>{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
-      <div className="faint" style={{ fontSize: 11 }}>Replaces exposure / white-balance / tone settings with the matched curves (editable under Curves); saturation, sharpening and vignette are kept. Works best when the reference shows a similar scene (same person or room). Strength below 100% keeps some of your original look.</div>
-    </Section>
+      <button className="btn primary" disabled={busy || !ref || !ids.length} onClick={go}>{busy ? 'Matching…' : 'Match look'}</button>
+      {notes && <ul className="tool-notes">{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
+    </ToolCard>
   )
 }
 
@@ -299,11 +307,10 @@ export const AutoEnhance: React.FC<{ clips: Clip[] }> = ({ clips }) => {
     setBusy(false)
   }
   return (
-    <Section title="AI auto enhance">
-      <button className="btn primary" disabled={busy || !clips.length} onClick={run}><Ic.Wand size={14} />{busy ? 'Analysing frames…' : 'Auto enhance'}</button>
-      <div className="faint" style={{ fontSize: 11 }}>Samples frames, measures exposure, white balance, contrast and saturation, then sets ordinary grade sliders — every value stays editable.</div>
-      {report && <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11.5, color: 'var(--text-2)' }}>{report.map((r, i) => <li key={i}>{r}</li>)}</ul>}
-    </Section>
+    <ToolCard icon={<Ic.Sparkle size={15} />} title="Auto enhance" info="Samples frames, measures exposure, white balance, contrast and saturation, then sets the normal grade sliders. Every value stays editable.">
+      <button className="btn primary" disabled={busy || !clips.length} onClick={run}><Ic.Wand size={14} />{busy ? 'Analysing frames…' : 'Enhance'}</button>
+      {report && <ul className="tool-notes">{report.map((r, i) => <li key={i}>{r}</li>)}</ul>}
+    </ToolCard>
   )
 }
 
@@ -331,5 +338,16 @@ const Separation: React.FC<{ clips: Clip[] }> = ({ clips }) => {
         </>
       ) : <div className="faint" style={{ fontSize: 11 }}>No layer beneath this clip. Replace the background in AI Tools to get one you can light separately.</div>}
     </>
+  )
+}
+
+/** The scopes render a frame on the server, so they only run while their section is open. */
+const ScopesGroup: React.FC = () => {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="cap-group" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>Scopes</summary>
+      {open && <Scopes />}
+    </details>
   )
 }

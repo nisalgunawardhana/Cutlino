@@ -1,6 +1,5 @@
 import type { ExportOptions, ExportRecord, MediaAsset, Project, ProjectSettings } from '@shared/types'
 import type { Command } from '@shared/commands'
-import type { Template } from '@shared/templates'
 
 export interface JobInfo {
   id: string; kind: string; label: string; status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'
@@ -13,6 +12,9 @@ export interface Health {
   features: { gemini: boolean; openaiWhisper: boolean; whisperCpp: boolean; segmentationModel: boolean; detectionModel: boolean; faceModel: boolean; hardwareEncoder: string | null; rnnoiseModel: boolean; fonts: { family: string; present: boolean }[] }
   limits: Record<string, number>
 }
+
+export type ChatProvider = 'gemini' | 'claude' | 'codex'
+export interface AgentStatus { id: 'claude' | 'codex'; installed: boolean; signedIn: boolean; detail: string }
 
 export class ApiError extends Error { constructor(public status: number, message: string, public issues?: string[]) { super(message) } }
 
@@ -43,6 +45,11 @@ export const api = {
     revisions.set(p.id, out.updatedAt)
     return out
   },
+  revision: (id: string) => req<{ updatedAt: string }>('GET', `/api/projects/${id}/revision`),
+  knownRevision: (id: string) => revisions.get(id),
+  /** reads the stored project without taking it over; call adoptRevision once it is on screen */
+  peekProject: (id: string) => req<{ project: Project; media: Record<string, MediaAsset> }>('GET', `/api/projects/${id}`),
+  adoptRevision: (id: string, updatedAt: string) => { revisions.set(id, updatedAt) },
   /** the next save replaces whatever is stored (the server keeps a copy of it) */
   overwriteNext: (id: string) => { revisions.delete(id) },
   versions: (id: string) => req<ProjectVersion[]>('GET', `/api/projects/${id}/versions`),
@@ -74,13 +81,6 @@ export const api = {
     })
   },
 
-  templates: {
-    list: () => req<Template[]>('GET', '/api/templates'),
-    save: (t: Template) => req<Template>('POST', '/api/templates', t),
-    rename: (id: string, name: string) => req<Template>('PATCH', `/api/templates/${id}`, { name }),
-    remove: (id: string) => req('DELETE', `/api/templates/${id}`),
-  },
-
   job: (id: string) => req<JobInfo>('GET', `/api/jobs/${id}`),
   cancelJob: (id: string) => req('POST', `/api/jobs/${id}/cancel`),
   startExport: (projectId: string, options: ExportOptions, project: Project) => req<ExportRecord>('POST', `/api/projects/${projectId}/export`, { options, project }),
@@ -89,6 +89,18 @@ export const api = {
 
   audio: {
     preview: (b: { project: Project; start: number; duration?: number; loudness?: number | null }) => req<{ job: JobInfo }>('POST', '/api/audio/preview', b),
+  },
+  tools: {
+    frame: (mediaId: string, t: number) => req<MediaAsset>('POST', `/api/tools/media/${mediaId}/frame`, { t }),
+    reverse: (mediaId: string, from: number, to: number) => req<{ job: JobInfo }>('POST', `/api/tools/media/${mediaId}/reverse`, { from, to }),
+    track: (mediaId: string, from: number, to: number) => req<{ job: JobInfo }>('POST', `/api/tools/media/${mediaId}/track`, { from, to }),
+    filmstrip: (mediaId: string) => req<{ url: string; tiles: number; tileWidth: number; tileHeight: number }>('GET', `/api/tools/media/${mediaId}/filmstrip`),
+    peaks: (mediaId: string) => req<{ perSec: number; data: string }>('GET', `/api/tools/media/${mediaId}/peaks`),
+    async scopeFrame(project: Project, t: number): Promise<ImageBitmap> {
+      const res = await fetch('/api/tools/scope-frame', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project, t }) })
+      if (!res.ok) throw new ApiError(res.status, 'Could not render the scopes')
+      return createImageBitmap(await res.blob())
+    },
   },
   ai: {
     transcribe: (b: { project: Project; clipIds?: string[]; language: string; provider: string; range?: { start: number; end: number }; verbatim?: boolean }) => req<{ job: JobInfo }>('POST', '/api/ai/transcribe', b),
@@ -100,7 +112,10 @@ export const api = {
     matchLook: (b: { project: Project; clipId: string; referenceMediaId: string; strength: number }) => req<{ job: JobInfo }>('POST', '/api/ai/match-look', b),
     silence: (b: { project: Project; clipIds?: string[]; minSilence?: number; thresholdDb?: number; pad?: number }) => req<{ job: JobInfo }>('POST', '/api/ai/silence', b),
     background: (b: { prompt: string; width: number; height: number }) => req<{ job: JobInfo }>('POST', '/api/ai/background-image', b),
-    assistant: (b: { message: string; project: Project; selection: string[]; playhead: number; history: { role: 'user' | 'assistant'; text: string }[] }) =>
+    agents: () => req<AgentStatus[]>('GET', '/api/ai/agents'),
+    agentLogin: (id: AgentStatus['id']) => req<{ url: string | null }>('POST', `/api/ai/agents/${id}/login`, {}),
+    mcpConfig: () => req<{ claudeDesktop: string; claudeDesktopFile: string; claudeCode: string; codex: string }>('GET', '/api/ai/mcp-config'),
+    assistant: (b: { message: string; project: Project; selection: string[]; playhead: number; history: { role: 'user' | 'assistant'; text: string }[]; provider: ChatProvider }) =>
       req<{ message: string; commands: Command[]; rejected: string[] }>('POST', '/api/ai/assistant', b),
   },
 }

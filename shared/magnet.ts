@@ -55,8 +55,7 @@ export function magnetize(p: Project, prev?: Project): Project {
     return start === c.start ? c : { ...c, start }
   })
 
-  let captions = p.captions
-  if (captions) {
+  const retimed = (captions: NonNullable<Project['captions']>) => {
     const spoken = p.clips.filter((c) => c.trackId !== main && (c.type === 'video' || (c.type === 'audio' && c.audio.role === 'voice')))
     const cues: Cue[] = []
     for (const q of captions.cues) {
@@ -71,9 +70,9 @@ export function magnetize(p: Project, prev?: Project): Project {
       if (!words || kept!.length === words.length) cues.push({ ...q, start, end, words })
       else if (kept!.length) cues.push({ ...q, start, end, words: kept, text: kept!.map((w) => w.text).join(' ') })
     }
-    captions = { ...captions, cues }
+    return { ...captions, cues }
   }
-  return { ...p, clips, captions }
+  return { ...p, clips, captions: p.captions && retimed(p.captions), ...(p.extraCaptions ? { extraCaptions: p.extraCaptions.map(retimed) } : {}) }
 }
 
 const shiftCue = (q: Cue, d: number): Cue => ({ ...q, start: q.start + d, end: q.end + d, words: q.words?.map((w) => ({ ...w, start: w.start + d, end: w.end + d })) })
@@ -104,6 +103,6 @@ export function placeOnMain(p: Project, clipIds: string | string[], index: numbe
     if (to.has(c.id)) return { ...c, trackId: main, start: to.get(c.id)! }
     return follows(p, c, main) ? { ...c, start: Math.max(0, c.start + delta(c.start)) } : c
   })
-  const captions = p.captions && { ...p.captions, cues: p.captions.cues.map((q) => shiftCue(q, delta(q.start))).sort((a, b) => a.start - b.start) }
-  return { ...p, clips, captions }
+  const moved = (t: NonNullable<Project['captions']>) => ({ ...t, cues: t.cues.map((q) => shiftCue(q, delta(q.start))).sort((a, b) => a.start - b.start) })
+  return { ...p, clips, captions: p.captions && moved(p.captions), ...(p.extraCaptions ? { extraCaptions: p.extraCaptions.map(moved) } : {}) }
 }

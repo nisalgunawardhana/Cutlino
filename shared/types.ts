@@ -35,6 +35,8 @@ export const ColorGradeSchema = z.object({
   glow: z.number().min(0).max(1),
   /** Temporal + spatial noise reduction (FFmpeg hqdn3d) at export, 0‥1. Absent = off. Not shown in the live preview. */
   denoise: z.number().min(0).max(1).optional(),
+  /** Per-colour correction: hue shift, saturation and lightness for each colour band, each −1‥1. */
+  hsl: z.partialRecord(z.enum(['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 'magenta']), z.object({ h: z.number().min(-1).max(1), s: z.number().min(-1).max(1), l: z.number().min(-1).max(1) })).optional(),
   /** Lift / gamma / gain colour wheels, expressed as per-channel offsets. */
   wheels: z.object({ lift: rgb, gamma: rgb, gain: rgb }),
   /** User RGB curves. Empty array = identity. Endpoints are implicit. */
@@ -80,7 +82,7 @@ export const defaultTransform = (): Transform => ({
 })
 
 export const TransitionSchema = z.object({
-  type: z.enum(['fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'zoom']),
+  type: z.enum(['fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'zoom', 'dissolve']),
   duration: z.number().min(0.1).max(3),
 })
 export type Transition = z.infer<typeof TransitionSchema>
@@ -111,7 +113,8 @@ export const defaultTextStyle = (): TextStyle => ({
   align: 'center', lineSpacing: 1.1, uppercase: false,
 })
 
-export const TextAnimationSchema = z.enum(['none', 'fade', 'pop', 'slide-up', 'typewriter'])
+export const TextAnimationSchema = z.enum(['none', 'fade', 'pop', 'slide-up', 'slide-down', 'slide-left', 'slide-right', 'zoom-out', 'blur-in', 'typewriter'])
+export type TextAnimation = z.infer<typeof TextAnimationSchema>
 
 export const TextPropsSchema = z.object({
   content: z.string(),
@@ -173,6 +176,14 @@ export const AudioPropsSchema = z.object({
   voiceClean: z.number().min(0).max(1).optional(),
   /** Evens out loud and quiet phrases (dynamic normaliser) so speech sits at a steady level. */
   leveler: z.boolean().optional(),
+  /** More one-tick clean-up, all applied to the rendered sound. Absent = off. */
+  deHum: z.boolean().optional(),
+  lowCut: z.boolean().optional(),
+  gate: z.boolean().optional(),
+  deClick: z.boolean().optional(),
+  deEss: z.boolean().optional(),
+  /** Three-band tone control in dB (applied on export). */
+  eq: z.object({ low: z.number().min(-12).max(12), mid: z.number().min(-12).max(12), high: z.number().min(-12).max(12) }).optional(),
 })
 export type AudioProps = z.infer<typeof AudioPropsSchema>
 export const defaultAudio = (): AudioProps => ({
@@ -184,8 +195,33 @@ export const defaultAudio = (): AudioProps => ({
 export const BlendModeSchema = z.enum(['normal', 'multiply', 'screen', 'overlay', 'softlight', 'hardlight', 'lighten', 'darken', 'addition', 'exclusion'])
 export type BlendMode = z.infer<typeof BlendModeSchema>
 
-export const ClipTypeSchema = z.enum(['video', 'audio', 'image', 'text', 'background'])
+export const ClipTypeSchema = z.enum(['video', 'audio', 'image', 'text', 'background', 'adjustment'])
 export type ClipType = z.infer<typeof ClipTypeSchema>
+
+export type HslBand = 'red' | 'orange' | 'yellow' | 'green' | 'aqua' | 'blue' | 'purple' | 'magenta'
+/** `t` is clip-local timeline seconds; `ease` smooths the way to the next key. */
+export const KeyframeSchema = z.object({ t: z.number(), v: z.number(), ease: z.boolean().optional() })
+export type Keyframe = z.infer<typeof KeyframeSchema>
+export const KEY_PROPS = ['x', 'y', 'scale', 'opacity', 'volume'] as const
+export type KeyProp = (typeof KEY_PROPS)[number]
+const keyList = z.array(KeyframeSchema).max(60)
+export const ClipKeysSchema = z.object({ x: keyList, y: keyList, scale: keyList, opacity: keyList, volume: keyList }).partial()
+export type ClipKeys = z.infer<typeof ClipKeysSchema>
+export const ChromaSchema = z.object({ color: z.enum(['green', 'blue', 'red']), similarity: z.number().min(0).max(0.8), softness: z.number().min(0.01).max(0.6), spill: z.boolean() })
+export type Chroma = z.infer<typeof ChromaSchema>
+/** Centre and size are fractions of the picture. */
+export const MaskSchema = z.object({ shape: z.enum(['rect', 'ellipse']), x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(0.02).max(2), h: z.number().min(0.02).max(2), feather: z.number().min(0).max(0.5), invert: z.boolean() })
+export type Mask = z.infer<typeof MaskSchema>
+/** Limits an adjustment layer to one area of the frame; `path` moves that area over time. */
+export const RegionSchema = z.object({
+  shape: z.enum(['rect', 'ellipse']), w: z.number().min(0.02).max(1), h: z.number().min(0.02).max(1), feather: z.number().min(0).max(0.5), pixelate: z.number().min(0).max(1),
+  path: z.array(z.object({ t: z.number(), cx: z.number().min(-0.5).max(1.5), cy: z.number().min(-0.5).max(1.5) })).min(1).max(80),
+})
+export type Region = z.infer<typeof RegionSchema>
+/** What to show behind the person once they are cut out: the original picture (blurred / recoloured), a colour or another file. */
+export const BackdropSchema = z.object({ blur: z.number().min(0).max(1), brightness: z.number().min(-1).max(1), saturation: z.number().min(-1).max(1), color: z.string().nullable(), mediaId: z.string().nullable() })
+export type Backdrop = z.infer<typeof BackdropSchema>
+export const defaultBackdrop = (): Backdrop => ({ blur: 0.4, brightness: 0, saturation: 0, color: null, mediaId: null })
 
 /** Remembers what a screen layout changed, so it can be re-applied or undone. `owner` is the item the layout belongs to. */
 export const ClipLayoutSchema = z.object({ owner: z.string(), kind: z.string(), fill: z.boolean(), prev: TransformSchema, reframe: ReframeSchema.nullable() })
@@ -223,6 +259,13 @@ export const ClipSchema = z.object({
   subject: CutoutSchema.nullish(),
   /** Clips sharing a group id move together (e.g. video + detached/linked audio). */
   group: z.string().nullable(),
+  keys: ClipKeysSchema.optional(),
+  chroma: ChromaSchema.nullish(),
+  mask: MaskSchema.nullish(),
+  backdrop: BackdropSchema.nullish(),
+  region: RegionSchema.nullish(),
+  /** set while the clip plays a reversed copy of its footage; remembers the original */
+  reversed: z.object({ mediaId: z.string(), in: z.number() }).nullish(),
 })
 export type Clip = z.infer<typeof ClipSchema>
 
@@ -233,6 +276,8 @@ export const TrackSchema = z.object({
   muted: z.boolean(),
   hidden: z.boolean(),
   locked: z.boolean(),
+  /** level of everything on this track (1 = unchanged) */
+  volume: z.number().min(0).max(2).optional(),
 })
 export type Track = z.infer<typeof TrackSchema>
 
@@ -334,6 +379,11 @@ export const ProjectSchema = z.object({
   tracks: z.array(TrackSchema),
   clips: z.array(ClipSchema),
   captions: CaptionTrackSchema.nullable(),
+  /** more caption tracks (e.g. a second language), drawn as well; `captions` is the one being edited */
+  extraCaptions: z.array(CaptionTrackSchema).max(5).optional(),
+  markers: z.array(z.object({ id: z.string(), t: z.number().min(0), label: z.string().max(80) })).max(200).optional(),
+  /** the stretch marked with I and O */
+  inOut: z.object({ in: z.number().min(0), out: z.number().min(0) }).nullish(),
 })
 export type Project = z.infer<typeof ProjectSchema>
 
@@ -386,8 +436,8 @@ export const ExportOptionsSchema = z.object({
   width: z.number().int().min(64).max(7680),
   height: z.number().int().min(64).max(4320),
   fps: z.number().min(1).max(120),
-  codec: z.enum(['h264', 'h265', 'vp9']),
-  container: z.enum(['mp4', 'webm']),
+  codec: z.enum(['h264', 'h265', 'vp9', 'prores']),
+  container: z.enum(['mp4', 'webm', 'mov']),
   /** Video bitrate in kbps, 0 = use CRF quality mode. */
   videoBitrate: z.number().min(0).max(200000),
   crf: z.number().min(0).max(51),

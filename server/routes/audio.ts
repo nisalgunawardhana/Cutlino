@@ -34,7 +34,7 @@ export async function measureAudio(file: string): Promise<LoudnessReport> {
 
 /** The same project with every clean-up switched off — the “before” of an A/B comparison. */
 export function withoutCleanup(p: Project): Project {
-  return { ...p, clips: p.clips.map((c) => ({ ...c, audio: { ...c.audio, denoise: false, enhanceVoice: false, voiceClean: 0, leveler: false } })) }
+  return { ...p, clips: p.clips.map((c) => ({ ...c, audio: { ...c.audio, denoise: false, enhanceVoice: false, voiceClean: 0, leveler: false, deHum: false, lowCut: false, gate: false, deClick: false, deEss: false } })) }
 }
 
 audio.post('/preview', wrap((req, res) => {

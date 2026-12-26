@@ -6,7 +6,8 @@ import { EMOJI_PICKER, emojiUrl } from '@shared/emoji'
 import { fmtTime, projectDuration } from '@shared/timeline'
 import { useEditor } from '../store/editor'
 import { playerHandle } from '../store/player'
-import { ColorField, Section, Slider, Toggle } from './ui'
+import * as Ic from './icons'
+import { ColorField, InfoTip, Slider, Toggle, ToolCard } from './ui'
 
 const txn = { onStart: () => useEditor.getState().beginTxn(), onEnd: () => useEditor.getState().endTxn() }
 const d = (cmd: Parameters<ReturnType<typeof useEditor.getState>['dispatch']>[0]) => useEditor.getState().dispatch(cmd)
@@ -141,12 +142,18 @@ const FillerTool: React.FC<{ captions: CaptionTrack }> = ({ captions }) => {
     }
   }
   return (
-    <Section title="Filler words">
-      <div className="faint" style={{ fontSize: 11.5 }}>Finds “um”, “uh”, “hmm”, Sinhala “අහ්” … in the transcript and cuts them out of the video using the word timings. Each one is listed so you can check it first.</div>
-      <TimingNote captions={captions} />
-      <Toggle label="Also “like”, “you know”, “basically”…" on={soft} onChange={setSoft} />
-      <input className="input" placeholder="Extra words to cut, comma separated" value={extra} onChange={(e) => setExtra(e.target.value)} />
-      {hits.length === 0 ? <div className="note">No filler words found in this transcript.{captions.provider === 'gemini' ? ' Gemini tends to tidy them away — turn on “Keep filler words” when generating captions.' : ''}</div> : (
+    <ToolCard icon={<Ic.Scissors size={15} />} title="Filler words" badge={hits.length > 0 && <span className="badge">{hits.length}</span>} info={<>
+      <p>Finds “um”, “uh”, “hmm”, Sinhala “අහ්” and similar in the transcript and cuts them out of the video. Each one is listed so you can check it first.</p>
+      {captions.provider === 'gemini' && <p>Gemini tends to tidy fillers away. Turn on “Keep filler words” when generating captions.</p>}
+    </>}>
+      {captions.wordTiming !== 'word' && <div className="tool-status warn">Estimated word timings<InfoTip label="Estimated word timings">Words are spread evenly inside each phrase, so a cut can clip a neighbouring word. Press ▶ to check each one, or generate captions with OpenAI Whisper or whisper.cpp for real word timings.</InfoTip></div>}
+      <div className="tool-option">
+        <span className="label">Soft fillers</span>
+        <InfoTip label="Soft fillers">Also find “like”, “you know”, “basically” and similar.</InfoTip>
+        <Toggle on={soft} onChange={setSoft} />
+      </div>
+      <input className="input" placeholder="Extra words, comma separated" aria-label="Extra words to cut" value={extra} onChange={(e) => setExtra(e.target.value)} />
+      {hits.length === 0 ? <div className="tool-status">No filler words found</div> : (
         <>
           <div className="col" style={{ gap: 4, maxHeight: 230, overflow: 'auto' }}>
             {hits.map((h) => {
@@ -164,7 +171,7 @@ const FillerTool: React.FC<{ captions: CaptionTrack }> = ({ captions }) => {
           <button className="btn primary" disabled={!chosen.length} onClick={remove}>Remove {chosen.length} filler{chosen.length === 1 ? '' : 's'} · ≈{totalSec.toFixed(1)}s</button>
         </>
       )}
-    </Section>
+    </ToolCard>
   )
 }
 
@@ -174,17 +181,19 @@ const KeywordTool: React.FC<{ captions: CaptionTrack }> = ({ captions }) => {
   const [custom, setCustom] = useState('')
   const marked = captions.cues.reduce((n, q) => n + (q.words?.filter((w) => w.key).length ?? 0), 0)
   return (
-    <Section title="Keyword highlight">
-      <div className="faint" style={{ fontSize: 11.5 }}>Colours the most important word of each caption line. Picks numbers, ALL-CAPS, power words (free, secret, win, stop…) and long uncommon words — and skips filler vocabulary. Click any word in <b>Cut by text</b> to adjust by hand.</div>
+    <ToolCard icon={<Ic.Type size={15} />} title="Keyword highlight" info={<>
+      <p>Colours the most important word of each line: numbers, ALL-CAPS, power words (free, secret, win…) and long uncommon words.</p>
+      <p>To adjust by hand, click any word in the Cut tab.</p>
+    </>}>
       <ColorField label="Keyword colour" value={st.keywordColor ?? '#ffd400'} onChange={(v) => d({ action: 'set_caption_style', settings: { keywordColor: v } })} />
       <Slider label="Keyword size" value={st.keywordScale ?? 1} min={1} max={1.6} step={0.02} def={1} unit="×" onChange={(v) => d({ action: 'set_caption_style', settings: { keywordScale: v } })} {...txn} />
       <Slider label="Per caption" value={per} min={1} max={3} step={1} def={1} onChange={setPer} />
-      <input className="input" placeholder="Always highlight these words (comma separated)" value={custom} onChange={(e) => setCustom(e.target.value)} />
-      <div className="row">
+      <input className="input" placeholder="Always highlight, comma separated" aria-label="Words to always highlight" value={custom} onChange={(e) => setCustom(e.target.value)} />
+      <div className="tool-actions">
         <button className="btn primary" onClick={() => { d({ action: 'highlight_keywords', perCue: per, color: st.keywordColor ?? '#ffd400', keywords: custom.split(',').map((x) => x.trim()).filter(Boolean) }); useEditor.getState().toast('success', 'Keywords highlighted') }}>Auto-highlight</button>
         <button className="btn" disabled={!marked} onClick={() => d({ action: 'highlight_keywords', clear: true })}>Clear ({marked})</button>
       </div>
-    </Section>
+    </ToolCard>
   )
 }
 
@@ -193,16 +202,18 @@ const EmojiTool: React.FC<{ captions: CaptionTrack }> = ({ captions }) => {
   const [density, setDensity] = useState(0.5)
   const n = captions.cues.filter((q) => q.emoji).length
   return (
-    <Section title="Emoji stickers">
-      <div className="faint" style={{ fontSize: 11.5 }}>Adds an emoji above the caption when a caption contains a word like fire, money, win, love, idea, warning… (a built-in dictionary of ~400 English and Sinhala words — not guesses). Each sticker pops in for up to {EMOJI_MAX_SECONDS}s. Set any caption's emoji by hand in <b>Transcript</b>.</div>
+    <ToolCard icon={<Ic.Sparkle size={15} />} title="Emoji stickers" info={<>
+      <p>Adds an emoji above a caption containing words like fire, money, win or love, from a built-in list of about 400 English and Sinhala words.</p>
+      <p>Each sticker shows for up to {EMOJI_MAX_SECONDS}s. Set one by hand in the Text tab.</p>
+    </>}>
       <Slider label="How many" value={density} min={0.1} max={1} step={0.05} def={0.5} onChange={setDensity} />
-      <div className="row">
+      <div className="tool-actions">
         <button className="btn primary" onClick={() => { d({ action: 'add_emojis', density }); useEditor.getState().toast('success', 'Emoji added') }}>Add emoji</button>
         <button className="btn" disabled={!n} onClick={() => { useEditor.getState().beginTxn(); captions.cues.forEach((q) => q.emoji && d({ action: 'set_cue_emoji', cue: q.id, emoji: null })); useEditor.getState().endTxn() }}>Remove all ({n})</button>
       </div>
-      <Toggle label="Show emoji on the video" on={st.showEmoji !== false} onChange={(v) => d({ action: 'set_caption_style', settings: { showEmoji: v } })} />
+      <Toggle label="Show on video" on={st.showEmoji !== false} onChange={(v) => d({ action: 'set_caption_style', settings: { showEmoji: v } })} />
       <Slider label="Sticker size" value={st.emojiScale ?? 1.6} min={0.6} max={3} step={0.1} def={1.6} unit="×" onChange={(v) => d({ action: 'set_caption_style', settings: { emojiScale: v } })} {...txn} />
-    </Section>
+    </ToolCard>
   )
 }
 

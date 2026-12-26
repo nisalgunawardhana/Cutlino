@@ -37,7 +37,7 @@ export function useAutosave() {
 
 export const SHORTCUTS: [string, string][] = [
   ['Space', 'Play / pause'], ['S', 'Split at playhead'], ['Delete / Backspace', 'Delete selected'], ['⌘/Ctrl + Z', 'Undo'], ['⇧⌘/Ctrl + Z', 'Redo'],
-  ['⌘/Ctrl + D', 'Duplicate clip'], ['⌘/Ctrl + A', 'Select all clips'], ['← / →', 'Step one frame'], ['⇧ + ← / →', 'Jump one second'], ['↑ / ↓', 'Previous / next clip edge'],
+  ['⌘/Ctrl + D', 'Duplicate clip'], ['⌘/Ctrl + C / V', 'Copy / paste clips'], ['⇧⌘/Ctrl + V', 'Paste effects onto selection'], ['M', 'Add marker'], ['I / O', 'Mark in / out'], ['X', 'Clear in / out'], ['⌘/Ctrl + A', 'Select all clips'], ['← / →', 'Step one frame'], ['⇧ + ← / →', 'Jump one second'], ['↑ / ↓', 'Previous / next clip edge'],
   ['Home / End', 'Go to start / end'], ['+ / −', 'Zoom timeline'], ['⌘/Ctrl + wheel', 'Zoom at cursor'], ['[ / ]', 'Trim clip start / end to playhead'], ['N', 'Toggle snapping'], ['C', 'Crop clip'], ['Drag a layer name', 'Reorder video layers'], ['Drag on preview', 'Move / resize pictures, text and captions'], ['⇧ / ⌘ while dragging', 'Straight line / no snapping'], ['⌥ + arrows (⇧ for 10px)', 'Nudge the selected item'], ['Drag media or a text style onto preview', 'Add it where you drop it'], ['Drag empty timeline', 'Box-select clips'], ['⇧ + click', 'Select a range'], ['⌘/Ctrl + click', 'Add / remove from selection'], ['Esc', 'Deselect / cancel crop'],
 ]
 
@@ -58,6 +58,11 @@ export function useShortcuts() {
       else if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? s.redo() : s.undo() }
       else if (mod && k === 'y') { e.preventDefault(); s.redo() }
       else if (mod && k === 'd') { e.preventDefault(); if (s.selection.length === 1) s.dispatch({ action: 'duplicate', target: s.selection[0] }) }
+      else if (mod && k === 'c') { if (s.selection.length && !window.getSelection()?.toString()) { e.preventDefault(); s.copy() } }
+      else if (mod && k === 'v') { e.preventDefault(); if (e.shiftKey || e.altKey) s.pasteEffects(); else s.paste() }
+      else if (!mod && k === 'm') s.addMarker()
+      else if (!mod && (k === 'i' || k === 'o')) s.markInOut(k === 'i' ? 'in' : 'out')
+      else if (!mod && k === 'x') s.markInOut(null)
       else if (mod && k === 'a') { e.preventDefault(); s.select(p.clips.map((c) => c.id)) }
       else if (mod && k === 's') { e.preventDefault(); s.toast('success', 'Project autosaves — nothing to do') }
       else if (!mod && k === 's') { e.preventDefault(); s.splitAtPlayhead() }

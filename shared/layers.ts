@@ -32,8 +32,38 @@ export const LAYER_PRESETS: LayerPreset[] = [
   { id: 'golden-glow', label: 'Golden glow', description: 'Warm sunlight from the right.', spec: rad('#ffcf6e', '#ffcf6e', 0.95, 0.35, 1.0, { fromAlpha: 0.9, toAlpha: 0 }), blend: 'screen', opacity: 0.6 },
   { id: 'spot-vignette', label: 'Spotlight', description: 'Clear centre, darker edges.', spec: rad('#000000', '#000000', 0.5, 0.45, 0.9, { fromAlpha: 0, toAlpha: 0.75, stop: 1 }), blend: 'normal', opacity: 1 },
   { id: 'cool-glow', label: 'Cool glow', description: 'Blue rim light from the left.', spec: rad('#5ac8ff', '#5ac8ff', 0.0, 0.5, 0.9, { fromAlpha: 0.8, toAlpha: 0 }), blend: 'screen', opacity: 0.55 },
+  // more shades
+  { id: 'left-shade', label: 'Left shade', description: 'Dark side panel on the left for side titles.', spec: lin('#000000', '#000000', 90, { fromAlpha: 0.85, toAlpha: 0, stop: 0.55 }), blend: 'normal', opacity: 1 },
+  { id: 'right-shade', label: 'Right shade', description: 'Dark side panel on the right for side titles.', spec: lin('#000000', '#000000', 270, { fromAlpha: 0.85, toAlpha: 0, stop: 0.55 }), blend: 'normal', opacity: 1 },
+  { id: 'soft-vignette', label: 'Soft vignette', description: 'Gently darkened corners to draw the eye inward.', spec: rad('#000000', '#000000', 0.5, 0.5, 0.75, { fromAlpha: 0, toAlpha: 0.5, stop: 1 }), blend: 'normal', opacity: 1 },
+  { id: 'white-fade', label: 'White fade', description: 'Bright bottom fade for dark text.', spec: lin('#ffffff', '#ffffff', 0, { fromAlpha: 0.92, toAlpha: 0, stop: 0.45 }), blend: 'normal', opacity: 1 },
+  // more colour looks
+  { id: 'golden-hour', label: 'Golden hour', description: 'Low warm sun across the frame.', spec: lin('#ff9a3c', '#ffd27a', 45), blend: 'softlight', opacity: 0.75 },
+  { id: 'ocean', label: 'Ocean', description: 'Deep blue to aqua — travel and water.', spec: lin('#004e92', '#00c9a7', 0), blend: 'overlay', opacity: 0.45 },
+  { id: 'forest', label: 'Forest', description: 'Earthy green for nature footage.', spec: lin('#134e3a', '#8fbf6a', 180), blend: 'softlight', opacity: 0.65 },
+  { id: 'vintage', label: 'Vintage', description: 'Faded sepia, old-film mood.', spec: lin('#c79a5b', '#6b4a2b', 160), blend: 'softlight', opacity: 0.8 },
+  { id: 'cyber-neon', label: 'Cyber neon', description: 'Magenta to cyan — tech and gaming.', spec: lin('#ff00c8', '#00f0ff', 90), blend: 'softlight', opacity: 0.75 },
+  { id: 'royal', label: 'Royal', description: 'Rich purple to navy for premium promos.', spec: lin('#5b21b6', '#0f172a', 150), blend: 'overlay', opacity: 0.55 },
+  // more light effects
+  { id: 'dreamy', label: 'Dreamy haze', description: 'Soft milky bloom in the middle.', spec: rad('#ffffff', '#ffffff', 0.5, 0.4, 0.8, { fromAlpha: 0.45, toAlpha: 0 }), blend: 'screen', opacity: 0.7 },
+  { id: 'fire-leak', label: 'Fire leak', description: 'Red-orange flare from the bottom right.', spec: rad('#ff4d1f', '#ffb347', 0.95, 0.95, 0.9, { fromAlpha: 0.9, toAlpha: 0 }), blend: 'screen', opacity: 0.75 },
+  { id: 'top-light', label: 'Top light', description: 'Studio key light from above.', spec: rad('#fff4d6', '#fff4d6', 0.5, 0, 0.75, { fromAlpha: 0.7, toAlpha: 0 }), blend: 'screen', opacity: 0.65 },
 ]
+/**
+ * `add_layer` / `set_layer` settings that reproduce a look exactly. Unset values are spelled out, because
+ * `add_layer` without a preset starts from the blank layer, whose opacity and reach differ.
+ */
+export function layerSettings({ spec: { kind: _kind, ...spec }, blend, opacity }: { spec: Gradient; blend: BlendMode; opacity: number }) {
+  return { shape: 'linear' as const, fromAlpha: 1, toAlpha: 1, stop: 1, cx: 0.5, cy: 0.5, radius: 0.8, ...spec, blend, opacity }
+}
+
 export const layerPresetById = (id: string) => LAYER_PRESETS.find((p) => p.id === id)
+
+export const LAYER_GROUPS: { title: string; ids: string[] }[] = [
+  { title: 'Readability', ids: ['bottom-shade', 'top-shade', 'caption-band', 'dim', 'fade-black', 'left-shade', 'right-shade', 'soft-vignette', 'white-fade'] },
+  { title: 'Colour washes', ids: ['sunset-wash', 'duotone-pink-blue', 'teal-orange', 'purple-haze', 'moon-blue', 'rose-tint', 'mint-tint', 'warm-tint', 'golden-hour', 'ocean', 'forest', 'vintage', 'cyber-neon', 'royal'] },
+  { title: 'Light effects', ids: ['light-leak', 'golden-glow', 'spot-vignette', 'cool-glow', 'dreamy', 'fire-leak', 'top-light'] },
+]
 
 export const BLEND_LABELS: Record<BlendMode, string> = {
   normal: 'Normal', multiply: 'Multiply (darken)', screen: 'Screen (lighten)', overlay: 'Overlay (contrast)', softlight: 'Soft light', hardlight: 'Hard light',

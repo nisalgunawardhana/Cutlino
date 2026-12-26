@@ -1,13 +1,23 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Clip, MediaAsset, Project, Track } from '@shared/types'
-import { clipEnd, findFreeStart, fmtTime, projectDuration, shiftReframe, snapTime } from '@shared/timeline'
+import { clipEnd, findFreeStart, fmtTime, hasDetachedAudio, isLinkedAV, projectDuration, shiftReframe, snapTime } from '@shared/timeline'
 import { moveTrack } from '@shared/stack'
 import { insertIndex, mainTrackId, placeOnMain } from '@shared/magnet'
+import { shiftKeys } from '@shared/effects'
 import { useEditor } from '../store/editor'
 import * as Ic from './icons'
+import { Filmstrip } from './Filmstrip'
+import { Waveform } from './Waveform'
 
 const HEAD_W = 148
 const TRACK_H = 46
+/** tracks holding footage are taller, so the picture and the sound both have room */
+const VIDEO_TRACK_H = 76
+const AUDIO_TRACK_H = 54
+const WAVE_H = 24
+const trackHeight = (p: Project, t: Track) =>
+  t.kind === 'audio' ? AUDIO_TRACK_H : p.clips.some((c) => c.trackId === t.id && c.type === 'video') ? VIDEO_TRACK_H : TRACK_H
 const MIN_CLIP_DUR = 0.1
 
 import { retimeCue } from '@shared/captions'
@@ -32,7 +42,23 @@ export const Timeline: React.FC = () => {
   /** rubber-band selection box, in viewport pixels */
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
 
+  /** right-click menu of a clip */
+  const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null)
+  const openMenu = useCallback((e: React.MouseEvent, clip: Clip) => {
+    e.preventDefault(); e.stopPropagation()
+    const s = useEditor.getState()
+    if (!s.selection.includes(clip.id)) s.select([clip.id])
+    setMenu({ x: e.clientX, y: e.clientY, id: clip.id })
+  }, [])
+
+  /** where the toolbar's Add menu is open */
+  const [addAt, setAddAt] = useState<{ x: number; y: number } | null>(null)
+
   const total = projectDuration(project)
+  const picked = selection.length === 1 ? project.clips.find((c) => c.id === selection[0]) : undefined
+  const canDetach = !!picked && picked.type === 'video' && !!media[picked.mediaId ?? '']?.hasAudio && !hasDetachedAudio(project, picked)
+  /** clips snap to the playhead and to markers */
+  const snapPoints = () => [st().playhead, ...(st().project!.markers ?? []).map((m) => m.t)]
   const [viewW, setViewW] = useState(800)
   useEffect(() => {
     const el = scrollRef.current
@@ -128,8 +154,8 @@ export const Timeline: React.FC = () => {
       if (st().snap && !magnetic) {
         const thr = 8 / st().pxPerSec
         const ids = [...origin.keys()]
-        const a = snapTime(p0, base + delta, thr, [st().playhead], ids)
-        const b = snapTime(p0, base + delta + primary.duration, thr, [st().playhead], ids) - primary.duration
+        const a = snapTime(p0, base + delta, thr, snapPoints(), ids)
+        const b = snapTime(p0, base + delta + primary.duration, thr, snapPoints(), ids) - primary.duration
         const da = Math.abs(a - (base + delta)), db = Math.abs(b - (base + delta))
         if (da <= thr && da <= db && a !== base + delta) { delta = a - base; snapped = a }
         else if (db <= thr && b !== base + delta) { delta = b - base; snapped = b + primary.duration }
@@ -240,16 +266,16 @@ export const Timeline: React.FC = () => {
           const end0 = clip.start + clip.duration
           if (edge === 'l') {
             let ns = clip.start + dt0
-            if (st().snap) ns = snapTime(p0, ns, thr, [st().playhead], [clip.id])
+            if (st().snap) ns = snapTime(p0, ns, thr, snapPoints(), [clip.id])
             ns = Math.min(ns, end0 - MIN_CLIP_DUR)
             const minStart = limited || clip.type === 'video' || clip.type === 'audio' ? clip.start - clip.in / clip.speed : 0
             ns = Math.max(clip.type === 'text' || clip.type === 'image' || clip.type === 'background' ? floor : Math.max(floor, minStart), ns)
             const isTimed = clip.type === 'video' || clip.type === 'audio'
             const nin = isTimed ? clip.in + (ns - clip.start) * clip.speed : clip.in
-            return { ...c, start: ns, duration: end0 - ns, in: nin, reframe: clip.reframe && isTimed ? shiftReframe(clip.reframe, nin - clip.in) : clip.reframe }
+            return { ...shiftKeys({ ...c, keys: clip.keys, region: clip.region }, ns - clip.start), start: ns, duration: end0 - ns, in: nin, reframe: clip.reframe && isTimed ? shiftReframe(clip.reframe, nin - clip.in) : clip.reframe }
           }
           let ne = end0 + dt0
-          if (st().snap) ne = snapTime(p0, ne, thr, [st().playhead], [clip.id])
+          if (st().snap) ne = snapTime(p0, ne, thr, snapPoints(), [clip.id])
           let dur = Math.max(MIN_CLIP_DUR, ne - clip.start)
           if (limited) dur = Math.min(dur, (m!.duration - clip.in) / clip.speed)
           return { ...c, duration: dur }
@@ -302,23 +328,39 @@ export const Timeline: React.FC = () => {
   return (
     <>
       <div className="tl-toolbar">
-        <button className="btn sm" title="Split at playhead (S)" onClick={() => st().splitAtPlayhead()}><Ic.Scissors size={14} />Split</button>
-        <button className="btn sm" title="Delete (Del)" disabled={!selection.length} onClick={() => st().dispatch({ action: 'delete', target: selection, ripple })}><Ic.Trash size={14} />Delete</button>
-        <button className="btn sm" title="Duplicate (⌘D)" disabled={selection.length !== 1} onClick={() => st().dispatch({ action: 'duplicate', target: selection[0] })}><Ic.Copy size={14} />Duplicate</button>
-        <button className="btn sm" title="Detach audio from selected video clip" disabled={selection.length !== 1 || project.clips.find((c) => c.id === selection[0])?.type !== 'video'} onClick={() => st().dispatch({ action: 'detach_audio', target: selection[0] })}><Ic.Music size={14} />Detach audio</button>
-        <span className="faint" style={{ margin: '0 4px' }}>|</span>
-        <button className={`btn sm ${snapOn ? 'active' : ''}`} title="Snapping" onClick={() => useEditor.setState({ snap: !snapOn })}><Ic.Magnet size={14} />Snap</button>
-        <button className={`btn sm ${magnet ? 'active' : ''}`} title="Keep Video 1 clips attached: no gaps, starts at 00:00. Drag a clip to reorder." onClick={() => st().setMagnet(!magnet)}>Attach</button>
-        <button className={`btn sm ${ripple ? 'active' : ''}`} title="Ripple delete: close the gap" onClick={() => useEditor.setState({ ripple: !ripple })}>Ripple</button>
+        <Tool label="Split at playhead (S)" onClick={() => st().splitAtPlayhead()}><Ic.Scissors size={15} /></Tool>
+        <Tool label="Delete (Del)" disabled={!selection.length} onClick={() => st().dispatch({ action: 'delete', target: selection, ripple })}><Ic.Trash size={15} /></Tool>
+        <Tool label="Duplicate (⌘D)" disabled={selection.length !== 1} onClick={() => st().dispatch({ action: 'duplicate', target: selection[0] })}><Ic.Copy size={15} /></Tool>
+        <Tool label="Detach audio: put the sound of the selected video on its own track" disabled={!canDetach} onClick={() => st().dispatch({ action: 'detach_audio', target: picked!.id, linked: false })}><Ic.Music size={15} /></Tool>
+        {picked && isLinkedAV(project, picked) && <Tool label="Unlink: move the video and its audio separately" onClick={() => st().dispatch({ action: 'unlink_audio', target: picked.id })}><Ic.Unlink size={15} /></Tool>}
+        <span className="tl-sep" />
+        <Tool label="Add a marker at the playhead (M)" onClick={() => st().addMarker()}><Ic.Marker size={15} /></Tool>
+        <button className="btn sm" title="Add a track, adjustment layer or blur area" aria-haspopup="menu" aria-expanded={!!addAt}
+          onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAddAt(addAt ? null : { x: r.left, y: r.bottom + 4 }) }}><Ic.Plus size={13} />Add</button>
+        <span className="tl-sep" />
+        <Tool label={`Snapping: ${snapOn ? 'on' : 'off'}`} on={snapOn} onClick={() => useEditor.setState({ snap: !snapOn })}><Ic.Magnet size={15} /></Tool>
+        <Tool label={`Attach: ${magnet ? 'on' : 'off'}. Keeps Video 1 clips together with no gaps; drag a clip to reorder.`} on={magnet} onClick={() => st().setMagnet(!magnet)}><Ic.Attach size={15} /></Tool>
+        <Tool label={`Ripple delete: ${ripple ? 'on' : 'off'}. Deleting closes the gap.`} on={ripple} onClick={() => useEditor.setState({ ripple: !ripple })}><Ic.Ripple size={15} /></Tool>
         <div className="grow" />
-        <button className="btn sm ghost" onClick={() => addTrack('video')}><Ic.Plus size={13} />Video track</button>
-        <button className="btn sm ghost" onClick={() => addTrack('audio')}><Ic.Plus size={13} />Audio track</button>
-        <span className="faint" style={{ margin: '0 4px' }}>|</span>
-        <button className="btn ghost icon sm" onClick={() => st().setZoom(pps / 1.4)} title="Zoom out (−)">−</button>
-        <input type="range" min={Math.log(8)} max={Math.log(600)} step={0.01} value={Math.log(pps)} onChange={(e) => st().setZoom(Math.exp(+e.target.value))} style={{ width: 100 }} />
-        <button className="btn ghost icon sm" onClick={() => st().setZoom(pps * 1.4)} title="Zoom in (+)">+</button>
-        <button className="btn ghost sm" onClick={() => st().setZoom(Math.max(8, (viewW - HEAD_W - 40) / Math.max(1, total)))} title="Fit timeline">Fit</button>
+        <Tool label="Zoom out (−)" onClick={() => st().setZoom(pps / 1.4)}>−</Tool>
+        <input className="tl-zoom" type="range" aria-label="Timeline zoom" min={Math.log(8)} max={Math.log(600)} step={0.01} value={Math.log(pps)} onChange={(e) => st().setZoom(Math.exp(+e.target.value))} />
+        <Tool label="Zoom in (+)" onClick={() => st().setZoom(pps * 1.4)}>+</Tool>
+        <Tool label="Fit the whole video in view" onClick={() => st().setZoom(Math.max(8, (viewW - HEAD_W - 40) / Math.max(1, total)))}><Ic.Fit size={15} /></Tool>
       </div>
+      {addAt && (
+        <Menu {...addAt} onClose={() => setAddAt(null)}>
+          {([
+            ['Video track', () => addTrack('video')],
+            ['Audio track', () => addTrack('audio')],
+            null,
+            ['Adjustment layer (colour, blur)', () => st().dispatch({ action: 'add_adjustment', start: st().playhead, duration: 3 })],
+            ['Blur area (hide part of the picture)', () => st().dispatch({ action: 'add_adjustment', start: st().playhead, duration: 3, region: { shape: 'rect', w: 0.3, h: 0.2, feather: 0.02, pixelate: 0, path: [{ t: 0, cx: 0.5, cy: 0.5 }] } })],
+          ] as ([string, () => void] | null)[]).map((item, i) => item
+            ? <button key={i} onClick={() => { item[1](); setAddAt(null) }}>{item[0]}</button>
+            : <hr key={i} />)}
+        </Menu>
+      )}
+      {menu && <ClipMenu {...menu} onClose={() => setMenu(null)} />}
       <div className="tl-scroll" ref={scrollRef} style={{ flex: 1 }}>
         <div style={{ width: HEAD_W + contentW, position: 'relative', minHeight: '100%' }} onPointerDown={startMarquee}>
           {marquee && <div className="marquee" style={{ position: 'fixed', left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h }} />}
@@ -329,10 +371,17 @@ export const Timeline: React.FC = () => {
             </div>
             <div className="tl-ruler" style={{ width: contentW, position: 'relative', top: 0 }} onPointerDown={scrub}>
               {ticks.map((t) => (<React.Fragment key={t.x}><div className={`tick ${t.major ? 'major' : ''}`} style={{ left: t.x }} />{t.label && <div className="lbl" style={{ left: t.x }}>{t.label}</div>}</React.Fragment>))}
+              {project.inOut && <div className="in-out" style={{ left: project.inOut.in * pps, width: (project.inOut.out - project.inOut.in) * pps }} />}
+              {project.markers?.map((m) => (
+                <div key={m.id} className="marker" style={{ left: m.t * pps }} title={`${m.label || 'Marker'} · ${fmtTime(m.t)}\nClick: go · double-click: name · right-click: delete`}
+                  onPointerDown={(e) => { e.stopPropagation(); st().seek(m.t) }}
+                  onDoubleClick={() => { const label = window.prompt('Marker name', m.label); if (label !== null) st().mutate((p) => ({ ...p, markers: p.markers!.map((x) => (x.id === m.id ? { ...x, label: label.slice(0, 80) } : x)) })) }}
+                  onContextMenu={(e) => { e.preventDefault(); st().mutate((p) => ({ ...p, markers: p.markers!.filter((x) => x.id !== m.id) })) }} />
+              ))}
             </div>
           </div>
           {rows.map((t) => (
-            <div key={t.id} style={{ display: 'flex' }}>
+            <div key={t.id} style={{ display: 'flex', ['--th' as string]: `${trackHeight(project, t)}px` }}>
               <div className="track-head" onDragOver={(e) => { if (t.kind === 'video' && e.dataTransfer.types.includes(LAYER_DRAG_TYPE)) { e.preventDefault(); e.currentTarget.classList.add('layer-over') } }}
                 onDragLeave={(e) => e.currentTarget.classList.remove('layer-over')}
                 onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('layer-over'); const id = e.dataTransfer.getData(LAYER_DRAG_TYPE); if (id) st().mutate((p) => moveTrack(p, id, t.id)) }}
@@ -353,7 +402,7 @@ export const Timeline: React.FC = () => {
                 onDrop={(e) => onDrop(e, t)}
               >
                 {project.clips.filter((c) => c.trackId === t.id).map((c) => (
-                  <ClipView key={c.id} clip={c} media={c.mediaId ? media[c.mediaId] : undefined} pps={pps} selected={selection.includes(c.id)} onMove={startMove} onTrim={startTrim} />
+                  <ClipView key={c.id} clip={c} media={c.mediaId ? media[c.mediaId] : undefined} pps={pps} height={trackHeight(project, t) - 8} linked={isLinkedAV(project, c)} selected={selection.includes(c.id)} onMove={startMove} onTrim={startTrim} onMenu={openMenu} />
                 ))}
               </div>
             </div>
@@ -439,17 +488,16 @@ function useRulerTicks(pps: number, width: number) {
 const fmtShort = (t: number) => { const m = Math.floor(t / 60), s = t - m * 60; return m ? `${m}:${String(Math.floor(s)).padStart(2, '0')}` : `${Number(s.toFixed(2))}s` }
 
 // ───────────────────────── clip block ─────────────────────────
-interface ClipViewProps { clip: Clip; media?: MediaAsset; pps: number; selected: boolean; onMove: (e: React.PointerEvent, c: Clip) => void; onTrim: (e: React.PointerEvent, c: Clip, edge: 'l' | 'r') => void }
-const ClipView = memo(function ClipView({ clip: c, media, pps, selected, onMove, onTrim }: ClipViewProps) {
+interface ClipViewProps { clip: Clip; media?: MediaAsset; pps: number; height: number; linked: boolean; selected: boolean; onMenu: (e: React.MouseEvent, c: Clip) => void; onMove: (e: React.PointerEvent, c: Clip) => void; onTrim: (e: React.PointerEvent, c: Clip, edge: 'l' | 'r') => void }
+const ClipView = memo(function ClipView({ clip: c, media, pps, height, linked, selected, onMove, onTrim, onMenu }: ClipViewProps) {
   const width = Math.max(4, c.duration * pps)
   let bg: React.CSSProperties = {}
-  if (c.type === 'audio' && media?.waveformUrl) {
-    const mediaW = (media.duration / c.speed) * pps
-    bg = { backgroundImage: `url(${media.waveformUrl})`, backgroundSize: `${mediaW}px 100%`, backgroundPosition: `${-(c.in / c.speed) * pps}px center` }
-  } else if ((c.type === 'video' || c.type === 'image') && media?.thumbUrl) {
+  const sounds = !!media?.hasAudio && (c.type === 'audio' || (c.type === 'video' && !c.audio.muted))
+  const waveH = !sounds ? 0 : c.type === 'audio' ? height - 16 : WAVE_H
+  const pictureH = height - (c.type === 'video' ? waveH : 0)
+  if ((c.type === 'video' || c.type === 'image') && media?.thumbUrl) {
     const aspect = media.width && media.height ? media.width / media.height : 16 / 9
-    const th = TRACK_H - 8
-    bg = { backgroundImage: `url(${media.thumbUrl})`, backgroundSize: `${Math.round(th * aspect)}px 100%` }
+    bg = { backgroundImage: `url(${media.thumbUrl})`, backgroundSize: `${Math.round(pictureH * aspect)}px 100%`, bottom: height - pictureH }
   }
   const fx: string[] = []
   if (c.grade.preset || hasGrade(c)) fx.push('Color')
@@ -457,18 +505,78 @@ const ClipView = memo(function ClipView({ clip: c, media, pps, selected, onMove,
   if (c.reframe) fx.push('Reframe')
   if (c.speed !== 1) fx.push(`${Number(c.speed.toFixed(2))}×`)
   if (c.blur > 0) fx.push('Blur')
+  if (c.backdrop) fx.push('Background')
+  if (c.chroma) fx.push('Key')
+  if (c.mask) fx.push('Mask')
+  if (c.reversed) fx.push('Reversed')
+  if (c.type === 'video' && media?.hasAudio && c.audio.muted) fx.push('Muted')
+  if (c.type === 'audio' && c.audio.muted) fx.push('Muted')
   return (
-    <div data-id={c.id} className={`clip ${c.type} ${selected ? 'selected' : ''}`} style={{ left: c.start * pps, width }} onPointerDown={(e) => onMove(e, c)} title={`${c.name}\n${fmtTime(c.start)} → ${fmtTime(clipEnd(c))}`}>
+    <div data-id={c.id} className={`clip ${c.type} ${selected ? 'selected' : ''}`} style={{ left: c.start * pps, width }} onPointerDown={(e) => onMove(e, c)} onContextMenu={(e) => onMenu(e, c)} title={`${c.name}\n${fmtTime(c.start)} → ${fmtTime(clipEnd(c))}`}>
       <div className="cl-bg" style={bg} />
+      {c.type === 'video' && media && <div className="cl-picture" style={{ height: pictureH }}><Filmstrip clip={c} media={media} pps={pps} width={width} height={pictureH} /></div>}
+      {sounds && <Waveform clip={c} media={media!} pps={pps} width={width} height={waveH} />}
+      {c.keys && [...new Set(Object.values(c.keys).flatMap((k) => k!.map((x) => x.t)))].filter((t) => t >= 0 && t <= c.duration).map((t) => <i key={t} className="key-dot" style={{ left: t * pps }} />)}
       <div className="handle l" onPointerDown={(e) => onTrim(e, c, 'l')} />
-      <div className="cl-name">{c.type === 'text' ? `T  ${c.text?.content ?? ''}` : c.name}</div>
+      <div className="cl-name">{linked ? '🔗 ' : ''}{c.type === 'text' ? `T  ${c.text?.content ?? ''}` : c.name}</div>
       {c.transitionIn && <div className="tr-badge" style={{ left: 0, width: Math.min(width / 2, c.transitionIn.duration * pps) }} />}
       {c.transitionOut && <div className="tr-badge" style={{ right: 0, width: Math.min(width / 2, c.transitionOut.duration * pps), transform: 'scaleX(-1)' }} />}
-      {width > 70 && fx.length > 0 && <div className="fx">{fx.map((f) => <span key={f}>{f}</span>)}</div>}
+      {width > 70 && fx.length > 0 && <div className="fx" style={c.type === 'video' && waveH ? { bottom: waveH + 2 } : undefined}>{fx.map((f) => <span key={f}>{f}</span>)}</div>}
       <div className="handle r" onPointerDown={(e) => onTrim(e, c, 'r')} />
     </div>
   )
 })
+
+const Tool: React.FC<{ label: string; on?: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }> = ({ label, on, disabled, onClick, children }) => (
+  <button className={`btn sm icon ${on ? 'active' : 'ghost'}`} title={label} aria-label={label} aria-pressed={on} disabled={disabled} onClick={onClick}>{children}</button>
+)
+
+/** A small menu at a point, kept inside the window; closes on Escape, scroll or a click elsewhere. */
+const Menu: React.FC<{ x: number; y: number; onClose: () => void; children: React.ReactNode }> = ({ x, y, onClose, children }) => {
+  const ref = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState({ left: x, top: y })
+  useLayoutEffect(() => {
+    const r = ref.current!.getBoundingClientRect()
+    setPos({ left: Math.max(4, Math.min(x, window.innerWidth - r.width - 4)), top: Math.max(4, Math.min(y, window.innerHeight - r.height - 4)) })
+  }, [x, y])
+  useEffect(() => {
+    const away = (e: Event) => {
+      // the button that opened a menu closes it itself
+      if (!ref.current?.contains(e.target as Node) && !(e.target as Element).closest?.('[aria-haspopup="menu"]')) onClose()
+    }
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('pointerdown', away, true); window.addEventListener('wheel', away, true); window.addEventListener('keydown', esc)
+    return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('wheel', away, true); window.removeEventListener('keydown', esc) }
+  }, [onClose])
+  return createPortal(<div ref={ref} className="ctx-menu" role="menu" style={pos} onContextMenu={(e) => e.preventDefault()}>{children}</div>, document.body)
+}
+
+/** Everything that can be done to one clip, where the pointer is. */
+const ClipMenu: React.FC<{ x: number; y: number; id: string; onClose: () => void }> = ({ x, y, id, onClose }) => {
+  const project = useEditor((s) => s.project)!
+  const media = useEditor((s) => s.media)
+  const ripple = useEditor((s) => s.ripple)
+  const c = project.clips.find((k) => k.id === id)
+  if (!c) return null
+  const st = useEditor.getState
+  const sound = (c.type === 'video' || c.type === 'audio') && !!media[c.mediaId ?? '']?.hasAudio
+  const canDetach = sound && c.type === 'video' && !hasDetachedAudio(project, c)
+  const item = (label: string, run: () => void, key?: string) => (
+    <button key={label} onClick={() => { run(); onClose() }}><span>{label}</span>{key && <kbd>{key}</kbd>}</button>
+  )
+  return (
+    <Menu x={x} y={y} onClose={onClose}>
+      {canDetach && item('Detach audio', () => st().dispatch({ action: 'detach_audio', target: id, linked: false }))}
+      {canDetach && item('Detach audio, keep linked', () => st().dispatch({ action: 'detach_audio', target: id, linked: true }))}
+      {isLinkedAV(project, c) && item('Unlink audio and video', () => st().dispatch({ action: 'unlink_audio', target: id }))}
+      {sound && item(c.audio.muted ? 'Unmute audio' : 'Mute audio', () => st().dispatch({ action: 'set_audio', target: id, settings: { muted: !c.audio.muted } }))}
+      {sound && <hr />}
+      {item('Split at playhead', () => st().splitAtPlayhead(), 'S')}
+      {item('Duplicate', () => st().dispatch({ action: 'duplicate', target: id }), '⌘D')}
+      {item('Delete', () => st().dispatch({ action: 'delete', target: st().selection.length ? st().selection : [id], ripple }), 'Del')}
+    </Menu>
+  )
+}
 
 function hasGrade(c: Clip) {
   const g = c.grade

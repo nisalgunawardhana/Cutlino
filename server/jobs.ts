@@ -77,6 +77,7 @@ export function cancelJob(id: string): boolean {
   const j = jobs.get(id)
   if (!j) return false
   j.controller.abort()
+  if (j.status === 'running') j.message = 'Cancelling…'
   if (j.status === 'queued') { j.status = 'cancelled'; j.message = 'Cancelled'; j.finishedAt = new Date().toISOString() }
   return true
 }

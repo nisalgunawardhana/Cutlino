@@ -51,9 +51,9 @@ Multiplier-style values (`contrast: 1.15`) are normalised to the additive scale.
 - **Colour / gradient layers** (rail → *Layers*): 17 presets (bottom/top shade, caption band, dim, fade to black, sunset / duotone / teal-orange / purple / moonlight / rose / mint / warm washes, light leak, golden & cool glow, spotlight) plus a full editor — linear or radial gradients, per-end colour + opacity, reach, direction, **blend modes** (multiply, screen, overlay, soft light, hard light, lighten, darken, add, exclusion), strength, fades. A layer is an ordinary clip on its own track (below text/captions), previewed with CSS gradients / `mix-blend-mode` and exported with FFmpeg `gradients` + `blend` (alpha-weighted). **Captions:** 47 templates in 5 categories with a live style preview, plus detail controls — letter spacing, shadow colour, glow, colour-box background with swatches / opacity / padding, horizontal position and spoken-word zoom. Limits: letter spacing is not applied to Sinhala runs (it would split vowel signs).
 - **Studio quality / match a look** (Color → Presets): **Match a reference look** compares a still (or video) you like with your clip — exposure, white balance, contrast — and builds smooth R/G/B curves (histogram matching, strength slider, editable under Curves). **Studio Clean** is a one-click bright/neutral/crisp preset with **noise reduction** (FFmpeg `hqdn3d`, export-only) and sharpening; **High** export quality uses a slower x264 preset at CRF 16. Honest limit: grading changes light and colour, not the camera — focus, motion blur, resolution and portrait-mode edge halos in the source stay. Export fidelity measured against a 1080×1920 / 7.7 Mbps phone clip at default settings: SSIM 0.994, PSNR 51 dB.
 - **Viral toolkit** (rail → *Viral*): 12 one-click **style packs** (colour + lighting + caption style + hook + optional auto-cut), a **hook builder** (12 animated title templates incl. a glow title, 40+ proven opening lines in 7 groups incl. Sinhala, punch-in zoom, white-flash pattern interrupt, and a **cold-open teaser** that copies a highlight to the start), and **auto-cut** (gentle / tight / aggressive; removes dead air, optional alternating jump-cut zoom, one undo). All are ordinary commands (`apply_style_pack`, `add_hook`, `add_teaser`, `jump_cut_zoom`, `remove_silence`) so the Gemini assistant can use them too. Auto-cut is audio-level based: it does not remove filler words or bad takes. **Sound effects:** 8 built-in effects (whoosh, swipe, pop, click, impact, riser, ding, glitch) are synthesised locally by FFmpeg on first use (no licences), live on dedicated SFX tracks, and are placed automatically on hooks, teaser joins and every auto-cut cut (`add_sfx`, `add_cut_sfx`); the Audio panel has an audition + add library. The sounds are simple synthesised effects — for polished sound design import your own. **Keyword titles:** Text → *Big keyword title* builds GIVEAWAY / LINKEDIN-style words (Outline, Glow or Plain, 9 colours + custom) auto-sized to the frame, with an optional sound.
-- Styles: **27 caption styles** (Hormozi, MrBeast-style, neon, highlight box, Sinhala Sigiri/Box/Karaoke…), **29 colour looks** and **18 lighting looks** (grade-based, not AI relighting). Extra fonts (Bebas Neue, Archivo Black, Luckiest Guy, Bowlby One, Permanent Marker, Pacifico, AF Sigiri) are OFL/Apache; `npm run setup` downloads them. Text clips support an outer **glow** (preview: CSS; export: blurred libass layer — close but not pixel-identical).
+- Styles: **27 caption styles** (Hormozi, MrBeast-style, neon, highlight box, Sinhala Sigiri/Box/Karaoke…), **29 colour looks** and **18 lighting looks** (grade-based, not AI relighting). 40 fonts, 8 of them Sinhala, all shown in their own face in the font list; licences are in `fonts/LICENSES.md`. Text clips support an outer **glow** (preview: CSS; export: blurred libass layer — close but not pixel-identical).
 
-- **Creator toolkit** (Captions → *Cut by text* / *Polish*; AI Tools; Audio; Templates; Export):
+- **Creator toolkit** (Captions → *Cut by text* / *Polish*; AI Tools; Audio; Export):
   - **Filler-word removal** — `remove_fillers` / `delete_words`: finds “um / uh / hmm / Sinhala අහ්…” (and, opt-in, “like / you know / basically”) in the transcript, lists each one with a ▶ to listen, and ripple-cuts them from the video *and* the transcript. Cuts get a 12 ms fade each side so they don't click. **Word timing matters:** OpenAI Whisper and whisper.cpp give measured word times; Gemini and `.srt` import give phrase times that are spread evenly across the words, so a cut can clip a neighbouring word — the UI says which one you have (`word timing` / `estimated words` badge). “Keep filler words” asks the engine for a verbatim transcript (Gemini tends to tidy fillers away).
   - **Cut by text** — click / ⇧-click words, press Delete: that part of the video + audio is removed and the gap closes (`delete_words`); Undo restores it.
   - **Keyword highlight & emoji** — `highlight_keywords` colours (and optionally enlarges) the most important word per caption (numbers, ALL-CAPS, power words, long uncommon words; stop-words skipped; your own list always wins); `add_emojis` puts a Twemoji sticker above captions that contain a word from a ~400-word English + Sinhala dictionary (a dictionary, not semantic understanding). Stickers are bundled PNGs (`assets/emoji`, CC-BY 4.0), so preview and export match. Both are plain commands (also `mark_word`, `set_cue_emoji`).
@@ -61,7 +61,6 @@ Multiplier-style values (`contrast: 1.15`) are normalised to the additive scale.
   - **Vertical shorts that follow the face** — AI Tools → *Vertical short*: YuNet face detection (`models/yunet.onnx`, falls back to YOLO person tracking), smoothed pan (calm / normal / snappy), keeps the face in the upper part of the frame, switches the project to 9:16 and moves captions into the safe zone — one undo step (`make_vertical`).
   - **Live preview of noise reduction / sharpness / clarity / glow** — SVG-filter approximations (switchable if playback stutters); the export still uses FFmpeg's `hqdn3d` / `unsharp`, so treat the preview as a guide to the amount, not pixel-exact.
   - **Audio clean-up** — RNNoise neural denoiser (FFmpeg `arnndn`, strength 0–1), volume leveler (`dynaudnorm`), voice EQ/compressor, hiss filter, and **two-pass loudness normalisation** (−14 / −16 / −23 LUFS, true peak ≤ −1.5 dB) at export. The Audio panel renders a real **10 s before / after** from the playhead and reports LUFS, peak and noise floor. Measured on speech + added pink noise + hum: RNNoise lowered the noise floor from −40 dB to −57 dB.
-  - **Templates** — save a project's caption style, colour & light, titles/hooks, colour layers, sound effects and format; apply to any other project in one undo step (timing re-fits to its length, titles can be re-worded, applying twice doesn't duplicate).
   - **Render queue** — renders run in the background from a project snapshot (keep editing), one at a time in their own lane (AI jobs are never blocked), several formats can be queued at once, and the top bar shows progress/queue position/download from any panel. Renders interrupted by a server restart are marked as such.
   - **Assistant** — tested live against Gemini with 8 requests (`scripts/smoke-assistant.ts`): 8/8 produced valid, applicable commands. That test found and fixed a real bug: the old response schema listed only `action`, so Gemini crammed every argument into the action string and every command with parameters was rejected.
 
@@ -81,6 +80,45 @@ Multiplier-style values (`contrast: 1.15`) are normalised to the additive scale.
 - Background removal: ≤ 600 s per clip, about real-time or faster on Apple silicon; trained on people, weakest on busy backdrops and non-person subjects.
 - Graphics-hardware export (H.264 / H.265) uses VideoToolbox on macOS and NVENC / Quick Sync / AMF on Windows / Linux, only after a test encode succeeds, with a CPU fallback. Tested on Apple silicon only; VAAPI is not wired. “High” quality always uses the CPU.
 - Single-user, local-first. `VIRELLO_API_TOKEN` guards the API if you expose it; there are no accounts.
+
+## AI chat (top bar → *AI chat*)
+
+The chat opens on the right. Choose who answers:
+
+| Choice | Needs | Notes |
+|---|---|---|
+| Virello assistant | `GEMINI_API_KEY` in `.env` | |
+| Claude | Claude Code (app, CLI or VS Code extension), signed in | Uses your own Claude plan. For your own use only: Anthropic does not let other products offer claude.ai sign-in to their users without approval. |
+| ChatGPT | Codex (app, CLI or ChatGPT VS Code extension), signed in with ChatGPT | Uses your own plan; check OpenAI's terms before offering this to other people. |
+
+*Sign in* in the chat starts the tool's own browser sign-in. Virello never sees the password or token. For these two choices the project data and sample frames go to that provider, the tools run in an empty temporary folder with their own tools (shell, files, web, connectors) switched off, and no API keys are passed to them. Set `VIRELLO_CLAUDE_BIN` / `VIRELLO_CODEX_BIN` if a tool is not found.
+
+**Claude Desktop (MCP).** Open *Connect Claude Desktop* at the bottom of the chat and paste the shown block into Claude Desktop's config. `server/mcp.ts` gives it `list_projects`, `get_project`, `get_frames`, `get_editing_guide` and `apply_edits`. Virello must be running; an open editor shows outside changes within a few seconds as one undo step, and the version replaced is kept in History. Captions, background removal and other long jobs can only be started inside Virello.
+
+## Effects and editing tools
+
+| Feature | Where |
+|---|---|
+| Keyframes (position, scale, opacity, volume) | Clip panel → Animate & effects |
+| Copy / paste clips, paste effects | ⌘/Ctrl + C, V, ⇧⌘/Ctrl + V |
+| Cross-dissolve | Clip panel → Transitions → In |
+| Markers, in / out points | M, I, O (X clears); the export panel can use the marked range |
+| Freeze frame, reverse, speed ramps | Clip panel → Speed ramp, freeze, reverse |
+| Background blur, colour, image or video | Clip panel → Background |
+| Green screen, mask | Clip panel → Animate & effects |
+| Adjustment layer, blur area, face blur | Timeline toolbar, or Clip panel → Blur a face |
+| HSL, scopes | Color → Basic edit |
+| Equaliser, track volume, meter | Clip panel; Audio workspace |
+| Several caption tracks | Captions workspace |
+| ProRes 422 HQ | Export → codec |
+
+### Viral toolkit
+
+- **Packs** for YouTube, TikTok and Instagram set the video size, colour, light, captions and opening title. Some add a title behind you, background blur, edge glow, zooms or cross-dissolves.
+- **Titles** go behind your head (automatic cut-out), behind an object (you place a mask; camera and object should be still) or in front.
+- **Frames**: rounded card, colour border, moving glow light. **Layouts**: screen recording with you in a card, or split screen.
+
+Limits: a speed ramp changes speed in 8 steps. Green screen works with green, blue or red. The equaliser is heard on export and in the before / after preview, not during normal playback. HSL on an adjustment layer shows only in the export, pixelate previews as a blur, and adjustment-layer colour preview needs Chrome or Edge. Reverse handles up to 2 minutes at a time.
 
 ## Resource use and safety
 - **Export in passes:** long timelines are rendered a few clips at a time (the number depends on RAM and frame size), audio is mixed once, and the parts are joined without re-encoding. On a 60 s, 100-clip 1080p test on an M4 peak FFmpeg memory fell from 3.4 GB to 1.5 GB.

@@ -10,17 +10,22 @@ import { z } from 'zod'
 import { normalizeCrop } from './crop'
 import { applyLayout, clearLayout, LAYOUTS, type LayoutKind } from './layout'
 import { FRAME_STYLES } from './frame'
+import type { CaptionStyle } from './types'
+import { mainTrackId } from './magnet'
+import { TITLE_IDS, behindObject, heroTitle, packExtras, presenterLayout, removeHero, screenGlow } from './viral'
 import type { Clip, Cue, MediaAsset, Project, TextStyle, Word } from './types'
 import {
   BackgroundSpecSchema, BlendModeSchema, CaptionStyleSchema, ColorGradeSchema, CutoutSchema, AudioPropsSchema, ReframeSchema,
-  TextStyleSchema, TransformSchema, TransitionSchema, defaultTextStyle, newClip, uid, defaultGrade,
+  TextAnimationSchema, TextStyleSchema, TransformSchema, TransitionSchema, defaultTextStyle, newClip, uid, defaultGrade,
+  BackdropSchema, ChromaSchema, MaskSchema, RegionSchema, KEY_PROPS, defaultBackdrop,
 } from './types'
-import { clipEnd, clipById, findFreeStart, projectDuration, shiftReframe, splitClipAt, wouldOverlap, EPS } from './timeline'
-import { COLOR_PRESETS, CAPTION_PRESETS, LIGHTING_PRESETS } from './presets'
+import { clipEnd, clipById, findFreeStart, projectDuration, shiftReframe, splitClipAt, wouldOverlap, EPS, hasDetachedAudio, isLinkedAV } from './timeline'
+import { COLOR_PRESETS, CAPTION_PRESETS, LIGHTING_PRESETS, FONT_FAMILIES } from './presets'
 import { platformById } from './formats'
 import { HOOK_TEMPLATES, hookTemplateById, stylePackById } from './hooks'
 import { findSfxMedia, sfxById } from './sfx'
 import { fitFontSize } from './textfit'
+import { baseValue, shiftKeys, SPEED_RAMPS, type SpeedRampId } from './effects'
 import { layerPresetById } from './layers'
 import { cueWords } from './captions'
 import { detectFillers, pickKeywords, planEmojis, wordRanges } from './transcript'
@@ -54,11 +59,13 @@ export const PureCommandSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('move'), target: z.string(), start: z.number().min(0), trackId: z.string().optional() }),
   z.object({ action: z.literal('delete'), target: Target, ripple: z.boolean().optional() }),
   z.object({ action: z.literal('duplicate'), target: z.string() }),
-  z.object({ action: z.literal('detach_audio'), target: z.string() }),
+  /** `linked` false leaves the video and its sound free to be moved separately (default: they move together) */
+  z.object({ action: z.literal('detach_audio'), target: z.string(), linked: z.boolean().optional() }),
+  z.object({ action: z.literal('unlink_audio'), target: z.string() }),
   z.object({
     action: z.literal('add_text'), content: z.string().min(1).max(500), start: z.number().min(0), duration: z.number().min(0.2).max(3600),
     style: TextStyleSchema.partial().optional(), x: z.number().min(-1).max(1).optional(), y: z.number().min(-1).max(1).optional(),
-    animation: z.enum(['none', 'fade', 'pop', 'slide-up', 'typewriter']).optional(),
+    animation: TextAnimationSchema.optional(),
   }),
   z.object({ action: z.literal('add_background'), start: z.number().min(0), duration: z.number().min(0.2), background: BackgroundSpecSchema, trackId: z.string().optional() }),
   z.object({ action: z.literal('add_media_clip'), mediaId: z.string(), track: z.enum(['video', 'audio']).optional(), trackId: z.string().optional(), start: z.number().min(0).optional(), role: z.enum(['voice', 'music', 'sfx', 'other']).optional(), volume: z.number().min(0).max(4).optional() }),
@@ -70,6 +77,16 @@ export const PureCommandSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('set_reframe'), target: Target, reframe: ReframeSchema.nullable() }),
   z.object({ action: z.literal('set_cutout'), target: z.string(), cutout: CutoutSchema.nullable() }),
   z.object({ action: z.literal('set_blur'), target: Target, blur: z.number().min(0).max(1) }),
+  // ── animation, keying, masks, backgrounds ──
+  z.object({ action: z.literal('set_keyframe'), target: z.string(), prop: z.enum(KEY_PROPS), at: z.number().min(0), value: z.number().min(-4).max(10).optional(), ease: z.boolean().optional() }),
+  z.object({ action: z.literal('remove_keyframe'), target: z.string(), prop: z.enum(KEY_PROPS), at: z.number().min(0).optional() }),
+  z.object({ action: z.literal('set_chroma'), target: Target, chroma: ChromaSchema.nullable() }),
+  z.object({ action: z.literal('set_mask'), target: Target, mask: MaskSchema.nullable() }),
+  z.object({ action: z.literal('set_backdrop'), target: Target, settings: BackdropSchema.partial().nullable() }),
+  z.object({ action: z.literal('add_adjustment'), start: z.number().min(0), duration: z.number().min(0.2), region: RegionSchema.optional(), blur: z.number().min(0).max(1).optional() }),
+  z.object({ action: z.literal('set_region'), target: z.string(), settings: RegionSchema.partial() }),
+  z.object({ action: z.literal('speed_ramp'), target: z.string(), preset: z.enum(Object.keys(SPEED_RAMPS) as [SpeedRampId, ...SpeedRampId[]]) }),
+  z.object({ action: z.literal('insert_freeze'), target: z.string(), at: z.number().min(0), mediaId: z.string(), duration: z.number().min(0.2).max(30).optional() }),
   // ── colour / gradient layers ──
   z.object({ action: z.literal('add_layer'), preset: z.string().optional(), settings: LayerSettings.optional(), start: z.number().min(0).optional(), duration: z.number().min(0.2).optional() }),
   z.object({ action: z.literal('set_layer'), target: z.string(), settings: LayerSettings }),
@@ -85,7 +102,10 @@ export const PureCommandSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('mark_word'), cue: z.string(), index: z.number().int().min(0), key: z.boolean() }),
   z.object({ action: z.literal('add_emojis'), density: z.number().min(0.1).max(1).optional(), clear: z.boolean().optional() }),
   z.object({ action: z.literal('set_cue_emoji'), cue: z.string(), emoji: z.string().max(16).nullable() }),
-  z.object({ action: z.literal('apply_style_pack'), pack: z.string(), target: Target.optional(), color: z.boolean().optional(), light: z.boolean().optional(), captions: z.boolean().optional(), hook: z.boolean().optional(), hookText: z.string().min(1).max(200).optional(), sfx: z.boolean().optional() }),
+  z.object({ action: z.literal('apply_style_pack'), pack: z.string(), target: Target.optional(), color: z.boolean().optional(), light: z.boolean().optional(), captions: z.boolean().optional(), hook: z.boolean().optional(), hookText: z.string().min(1).max(200).optional(), sfx: z.boolean().optional(), format: z.boolean().optional(), captionsBehind: z.boolean().optional(), titleBehind: z.boolean().optional(), blur: z.boolean().optional() }),
+  z.object({ action: z.literal('add_hero_title'), text: z.string().min(1).max(60), style: z.enum(TITLE_IDS), start: z.number().min(0).optional(), duration: z.number().min(0.5).max(60).optional(), behind: z.enum(['person', 'object', 'none']).optional(), color: z.string().max(32).optional() }),
+  z.object({ action: z.literal('add_screen_glow'), start: z.number().min(0).optional(), duration: z.number().min(0.5).max(3600).optional() }),
+  z.object({ action: z.literal('presenter_layout'), target: z.string() }),
 ])
 export type PureCommand = z.infer<typeof PureCommandSchema>
 
@@ -219,18 +239,17 @@ function cutRange(p: Project, from: number, to: number, ripple: boolean, trimTex
     if (s >= a - EPS && e <= b + EPS) continue // fully inside → removed
     if (s < a && e > b) {
       const left: Clip = fadeOut({ ...c, duration: a - s, transitionOut: null })
-      const right: Clip = fadeIn({ ...c, id: uid('clp'), start: ripple ? a : b, in: c.in + (b - s) * c.speed, duration: e - b, transitionIn: null })
+      const right: Clip = fadeIn({ ...shiftKeys(c, b - s), id: uid('clp'), start: ripple ? a : b, in: c.in + (b - s) * c.speed, duration: e - b, transitionIn: null })
       if (c.reframe) right.reframe = shiftReframe(c.reframe, (b - s) * c.speed)
       clips.push(left, right)
     } else if (s < a) clips.push(fadeOut({ ...c, duration: a - s, transitionOut: null }))
     else {
-      const right: Clip = fadeIn({ ...c, start: ripple ? a : b, in: c.in + (b - s) * c.speed, duration: e - b, transitionIn: null })
+      const right: Clip = fadeIn({ ...shiftKeys(c, b - s), start: ripple ? a : b, in: c.in + (b - s) * c.speed, duration: e - b, transitionIn: null })
       if (c.reframe) right.reframe = shiftReframe(c.reframe, (b - s) * c.speed)
       clips.push(right)
     }
   }
-  let captions = p.captions
-  if (captions) {
+  const trimCaptions = (captions: NonNullable<Project['captions']>) => {
     const cues: Cue[] = []
     const shiftW = (w: Word): Word => (w.start >= b - EPS && ripple ? { ...w, start: w.start - len, end: w.end - len } : w)
     for (const q of captions.cues) {
@@ -249,9 +268,15 @@ function cutRange(p: Project, from: number, to: number, ripple: boolean, trimTex
       else if (q.start < a) cues.push({ ...q, end: a, words: q.words?.filter((w) => w.end <= a) })
       else cues.push({ ...(ripple ? shiftCue({ ...q, start: b }, -len) : { ...q, start: b }), words: q.words?.filter((w) => w.start >= b).map((w) => (ripple ? { ...w, start: w.start - len, end: w.end - len } : w)) })
     }
-    captions = { ...captions, cues }
+    return { ...captions, cues }
   }
-  return { ...p, clips, captions }
+  const mark = (t: number) => (t <= a ? t : ripple ? Math.max(a, t - len) : t)
+  return {
+    ...p, clips, captions: p.captions && trimCaptions(p.captions),
+    ...(p.extraCaptions ? { extraCaptions: p.extraCaptions.map(trimCaptions) } : {}),
+    ...(p.markers ? { markers: p.markers.filter((m) => !ripple || m.t < a || m.t >= b).map((m) => ({ ...m, t: mark(m.t) })) } : {}),
+    ...(p.inOut ? { inOut: { in: mark(p.inOut.in), out: mark(p.inOut.out) } } : {}),
+  }
 }
 
 // ───────────────────────── transcript-driven editing ─────────────────────────
@@ -380,7 +405,7 @@ function addTeaser(p: Project, from: number, duration: number, flash: boolean, s
     const s2 = Math.max(s, a), e2 = Math.min(e, b)
     if (e2 - s2 < 0.05) continue
     const off = (s2 - s) * c.speed
-    const copy: Clip = { ...structuredClone(c), id: uid('clp'), start: s2 - a, duration: e2 - s2, in: c.in + off, transitionIn: null, transitionOut: null, audio: { ...c.audio, fadeIn: 0, fadeOut: 0 } }
+    const copy: Clip = { ...shiftKeys(structuredClone(c), s2 - s), id: uid('clp'), start: s2 - a, duration: e2 - s2, in: c.in + off, transitionIn: null, transitionOut: null, audio: { ...c.audio, fadeIn: 0, fadeOut: 0 } }
     if (c.group) { if (!gmap.has(c.group)) gmap.set(c.group, uid('grp')); copy.group = gmap.get(c.group)! }
     if (c.reframe) copy.reframe = shiftReframe(c.reframe, off)
     copies.push(copy)
@@ -394,13 +419,30 @@ function addTeaser(p: Project, from: number, duration: number, flash: boolean, s
     }))
     captions = { ...captions, cues: [...teaserCues, ...captions.cues.map((q) => shiftCue(q, L))] }
   }
-  let out: Project = { ...p, clips: [...copies, ...p.clips.map((c) => ({ ...c, start: c.start + L }))], captions }
+  const later = {
+    ...(p.extraCaptions ? { extraCaptions: p.extraCaptions.map((t) => ({ ...t, cues: t.cues.map((q) => shiftCue(q, L)) })) } : {}),
+    ...(p.markers ? { markers: p.markers.map((m) => ({ ...m, t: m.t + L })) } : {}),
+  }
+  let out: Project = { ...p, ...later, clips: [...copies, ...p.clips.map((c) => ({ ...c, start: c.start + L }))], captions }
   if (flash) out = addFlash(out, L)
   if (sfx.sound) out = placeSfx(out, sfx.ctx, sfx.sound, L, undefined, sfx.strict)
   return out
 }
 
 // ───────────────────────── reducer ─────────────────────────
+/** The display fonts have no Sinhala letters, so every pack would fall back to the same plain font. */
+function fitSinhala(style: CaptionStyle, cues: { text: string }[]): CaptionStyle {
+  if (!cues.some((q) => /[\u0D80-\u0DFF]/.test(q.text)) || FONT_FAMILIES.find((f) => f.family === style.font)?.sinhala) return style
+  const loud = (style.weight ?? 700) >= 900 || !['Inter', 'Poppins', 'Montserrat'].includes(style.font)
+  return { ...style, font: loud ? 'AF Sigiri' : 'Noto Sans Sinhala', weight: loud ? 400 : 800, uppercase: false }
+}
+
+/** Behind the head, captions must sit high: at their usual height the body would hide them completely. */
+export function placeCaptions(style: CaptionStyle, behind: boolean): CaptionStyle {
+  if (behind) return { ...style, behind: { outline: 0, color: '#ffffff' }, positionY: 0.36, box: false }
+  return style.behind ? { ...style, behind: undefined, positionY: 0.76 } : style
+}
+
 export function applyCommand(p0: Project, cmd: PureCommand, ctx: CommandContext = {}): Project {
   const p = p0
   switch (cmd.action) {
@@ -438,6 +480,97 @@ export function applyCommand(p0: Project, cmd: PureCommand, ctx: CommandContext 
       // a laid-out item is re-fitted so the frame stays inside its area
       for (const c of out.clips.filter((x) => ids.has(x.id) && x.layout?.owner === x.id)) out = applyLayout(out, c.id, c.layout!.kind as LayoutKind, c.layout!.fill, ctx.media ?? {})
       return out
+    }
+    case 'set_keyframe': {
+      const c = clipById(p, cmd.target)
+      if (!c) throw new CommandError(`Unknown clip "${cmd.target}"`)
+      const t = +Math.max(0, Math.min(c.duration, cmd.at - c.start)).toFixed(3)
+      const list = c.keys?.[cmd.prop] ?? []
+      const value = cmd.value ?? baseValue(c, cmd.prop)
+      const prev = list.find((k) => Math.abs(k.t - t) < 0.04)
+      const next = [...list.filter((k) => k !== prev), { t, v: value, ease: cmd.ease ?? prev?.ease ?? true }].sort((a, b) => a.t - b.t)
+      return mapClips(p, new Set([c.id]), (x) => ({ ...x, keys: { ...x.keys, [cmd.prop]: next } }))
+    }
+    case 'remove_keyframe': {
+      const c = clipById(p, cmd.target)
+      if (!c) throw new CommandError(`Unknown clip "${cmd.target}"`)
+      const next = cmd.at === undefined ? [] : (c.keys?.[cmd.prop] ?? []).filter((k) => Math.abs(k.t - (cmd.at! - c.start)) >= 0.04)
+      return mapClips(p, new Set([c.id]), (x) => {
+        const keys = { ...x.keys, [cmd.prop]: next }
+        if (!next.length) delete keys[cmd.prop]
+        return { ...x, keys: Object.keys(keys).length ? keys : undefined }
+      })
+    }
+    case 'set_chroma': {
+      const ids = new Set(resolveTargets(p, cmd.target, ctx).map((c) => c.id))
+      return mapClips(p, ids, (c) => ({ ...c, chroma: cmd.chroma }))
+    }
+    case 'set_mask': {
+      const ids = new Set(resolveTargets(p, cmd.target, ctx).map((c) => c.id))
+      return mapClips(p, ids, (c) => ({ ...c, mask: cmd.mask }))
+    }
+    case 'set_backdrop': {
+      const ids = new Set(resolveTargets(p, cmd.target, ctx).map((c) => c.id))
+      return mapClips(p, ids, (c) => ({ ...c, backdrop: cmd.settings && { ...(c.backdrop ?? defaultBackdrop()), ...cmd.settings } }))
+    }
+    case 'add_adjustment': {
+      // above every picture it has to affect
+      let out = p
+      let track = out.tracks.find((t) => t.kind === 'video' && t.id.startsWith('adj') && !wouldOverlap(out, t.id, cmd.start, cmd.duration))
+      if (!track) {
+        const nth = out.tracks.filter((t) => t.id.startsWith('adj')).length + 1
+        track = { id: `adj${nth}_${uid('t')}`, kind: 'video', name: nth > 1 ? `Effects ${nth}` : 'Effects', muted: false, hidden: false, locked: false }
+        out = { ...out, tracks: [...out.tracks, track] }
+      }
+      const clip = newClip({ trackId: track.id, type: 'adjustment', name: cmd.region ? 'Blur area' : 'Adjustment layer', start: cmd.start, duration: cmd.duration, region: cmd.region ?? null, blur: cmd.blur ?? (cmd.region ? 0.6 : 0) })
+      return { ...out, clips: [...out.clips, clip] }
+    }
+    case 'set_region': {
+      return mapClips(p, new Set([cmd.target]), (c) => (c.region ? { ...c, region: { ...c.region, ...cmd.settings } } : c))
+    }
+    case 'speed_ramp': {
+      const c = clipById(p, cmd.target)
+      if (!c || (c.type !== 'video' && c.type !== 'audio')) throw new CommandError('Select a video or audio clip')
+      const speeds = SPEED_RAMPS[cmd.preset].speeds
+      const src = (c.duration * c.speed) / speeds.length
+      if (src / Math.max(...speeds) < 0.1) throw new CommandError('This clip is too short for a speed ramp')
+      let at = c.start
+      const pieces = speeds.map((speed, i) => {
+        const piece: Clip = {
+          ...c, id: i ? uid('clp') : c.id, start: at, duration: src / speed, speed, in: c.in + src * i, keys: undefined,
+          reframe: c.reframe && shiftReframe(c.reframe, src * i),
+          transitionIn: i === 0 ? c.transitionIn : null, transitionOut: i === speeds.length - 1 ? c.transitionOut : null,
+          audio: { ...c.audio, fadeIn: i === 0 ? c.audio.fadeIn : 0, fadeOut: i === speeds.length - 1 ? c.audio.fadeOut : 0 },
+        }
+        at += piece.duration
+        return piece
+      })
+      const delta = at - clipEnd(c)
+      const clips = p.clips.flatMap((x) => (x.id === c.id ? pieces : x.trackId === c.trackId && x.start >= clipEnd(c) - EPS ? [{ ...x, start: Math.max(0, x.start + delta) }] : [x]))
+      return { ...p, clips }
+    }
+    case 'insert_freeze': {
+      const c = clipById(p, cmd.target)
+      const m = ctx.media?.[cmd.mediaId]
+      if (!c || c.type !== 'video') throw new CommandError('Select a video clip')
+      if (!m) throw new CommandError('The frame could not be saved')
+      const at = Math.max(c.start, Math.min(clipEnd(c), cmd.at))
+      const dur = cmd.duration ?? 2
+      const pair = splitClipAt(c, at)
+      const split = pair ? p.clips.flatMap((x) => (x.id === c.id ? pair : [x])) : p.clips
+      // everything from the freeze point on (except music) makes room
+      const cut = pair ? at : at - c.start < c.duration / 2 ? c.start : clipEnd(c)
+      const moves = (x: Clip) => x.start >= cut - EPS && !(x.type === 'audio' && x.audio.role === 'music')
+      const later = <T extends { start: number; end: number; words?: Word[] }>(q: T) => (q.start >= cut - EPS ? shiftCue(q, dur) : q)
+      const still = newClip({ trackId: c.trackId, type: 'image', name: 'Freeze frame', mediaId: m.id, start: cut, duration: dur, transform: c.transform, grade: c.grade, frame: c.frame, mask: c.mask })
+      return {
+        ...p,
+        mediaIds: p.mediaIds.includes(m.id) ? p.mediaIds : [...p.mediaIds, m.id],
+        clips: [...split.map((x) => (moves(x) ? { ...x, start: x.start + dur } : x)), still],
+        captions: p.captions && { ...p.captions, cues: p.captions.cues.map(later) },
+        ...(p.extraCaptions ? { extraCaptions: p.extraCaptions.map((t) => ({ ...t, cues: t.cues.map(later) })) } : {}),
+        ...(p.markers ? { markers: p.markers.map((k) => (k.t >= cut ? { ...k, t: k.t + dur } : k)) } : {}),
+      }
     }
     case 'set_blur': {
       const ids = new Set(resolveTargets(p, cmd.target, ctx).map((c) => c.id))
@@ -492,7 +625,7 @@ export function applyCommand(p0: Project, cmd: PureCommand, ctx: CommandContext 
           const maxDur = Math.max(0.05, (m.duration - inn) / c.speed)
           duration = Math.min(duration, maxDur)
         }
-        return { ...c, start, duration, in: inn, reframe: c.reframe && inn !== c.in ? shiftReframe(c.reframe, (inn - c.in)) : c.reframe }
+        return { ...shiftKeys(c, start - c.start), start, duration, in: inn, reframe: c.reframe && inn !== c.in ? shiftReframe(c.reframe, (inn - c.in)) : c.reframe }
       })
     }
     case 'move': {
@@ -533,17 +666,32 @@ export function applyCommand(p0: Project, cmd: PureCommand, ctx: CommandContext 
       if (!c || c.type !== 'video' || !c.mediaId) throw new CommandError('Select a video clip with audio')
       const m = ctx.media?.[c.mediaId]
       if (m && !m.hasAudio) throw new CommandError('This clip has no audio track')
-      const { p: p2, trackId } = ensureTrack(p, 'audio', 'a1')
-      const group = c.group ?? uid('grp')
-      const start = findFreeStart(p2, trackId, c.start, c.duration)
+      if (hasDetachedAudio(p, c)) throw new CommandError('The audio of this clip is already detached')
+      // the sound must stay under its picture, so use an audio track that is free there instead of sliding it later
+      const open = p.tracks.filter((t) => t.kind === 'audio' && !t.locked && !wouldOverlap(p, t.id, c.start, c.duration))
+      const free = open.find((t) => /voice/i.test(t.name)) ?? open[0]
+      let p2 = p, trackId = free?.id
+      if (!trackId) {
+        trackId = uid('a')
+        const n = p.tracks.filter((t) => t.kind === 'audio').length + 1
+        p2 = { ...p, tracks: [...p.tracks, { id: trackId, kind: 'audio', name: `Audio ${n}`, muted: false, hidden: false, locked: false }] }
+      }
+      const linked = cmd.linked ?? true
+      const group = linked ? (c.group ?? uid('grp')) : c.group
       const audio = newClip({
-        trackId, type: 'audio', name: `${c.name} (audio)`, mediaId: c.mediaId, start, duration: c.duration, in: c.in, speed: c.speed,
-        audio: { ...c.audio, role: 'voice' }, group,
+        trackId, type: 'audio', name: `${c.name} (audio)`, mediaId: c.mediaId, start: c.start, duration: c.duration, in: c.in, speed: c.speed,
+        audio: { ...c.audio, muted: false, role: 'voice' }, group: linked ? group : null,
       })
+      if (c.keys?.volume) audio.keys = { volume: structuredClone(c.keys.volume) }
       return {
         ...p2,
         clips: [...p2.clips.map((x) => (x.id === c.id ? { ...x, group, audio: { ...x.audio, muted: true } } : x)), audio],
       }
+    }
+    case 'unlink_audio': {
+      const c = clipById(p, cmd.target)
+      if (!c?.group || !isLinkedAV(p, c)) throw new CommandError('This clip is not linked to any audio')
+      return { ...p, clips: p.clips.map((x) => (x.group === c.group ? { ...x, group: null } : x)) }
     }
     case 'add_text': {
       const { p: p2, trackId } = ensureTrack(p, 'video', 'v3')
@@ -742,9 +890,36 @@ export function applyCommand(p0: Project, cmd: PureCommand, ctx: CommandContext 
           if (!cp) throw new CommandError(`Unknown caption preset "${pack.caption}"`)
           out = { ...out, captions: { language: 'en', provider: null, cues: [], style: { ...cp.style }, visible: true } }
         } else out = applyCommand(out, { action: 'set_caption_style', preset: pack.caption }, ctx)
+        out = { ...out, captions: { ...out.captions!, visible: true, style: fitSinhala(out.captions!.style, out.captions!.cues) } }
       }
-      if (cmd.hook !== false) out = applyCommand(out, { action: 'add_hook', text: cmd.hookText ?? pack.hookText, template: pack.hook, sfx: cmd.sfx === false ? 'none' : undefined }, ctx)
+      if (cmd.captionsBehind !== undefined && out.captions) out = { ...out, captions: { ...out.captions, style: placeCaptions(out.captions.style, cmd.captionsBehind) } }
+      if (cmd.format && pack.platform) out = applyCommand(out, { action: 'set_format', platform: pack.platform }, ctx)
+      out = packExtras(out, { cover: cmd.format && !!pack.platform, punch: pack.punch, dissolve: pack.dissolve, voiceEq: pack.voiceEq })
+      // a pack replaces the opening title and light of the one applied before it
+      out = { ...out, clips: out.clips.filter((c) => !(c.name === 'Screen glow' && c.start < 0.5)) }
+      if (cmd.hook !== false) {
+        out = removeHero(out, 0)
+        const text = cmd.hookText ?? pack.hookText
+        out = pack.title
+          ? heroTitle(out, { text, style: pack.title, start: 0, duration: 3, behind: cmd.titleBehind ?? true })
+          : applyCommand(out, { action: 'add_hook', text, template: pack.hook, sfx: cmd.sfx === false ? 'none' : undefined }, ctx)
+        // a hook title goes behind the head only when asked: it has to move up there to stay readable
+        if (!pack.title && cmd.titleBehind) out = { ...out, clips: out.clips.map((c) => (c.name.startsWith('Hook · ') && c.start < 0.5 ? { ...c, behind: { outline: 0, color: '#ffffff' }, transform: { ...c.transform, y: -0.27 } } : c)) }
+      }
+      if (cmd.blur ?? pack.blurBackground) {
+        const main = mainTrackId(out)
+        out = { ...out, clips: out.clips.map((c) => (c.trackId === main && c.type === 'video' ? { ...c, backdrop: { ...(c.backdrop ?? defaultBackdrop()), blur: c.backdrop?.blur || 0.45 } } : c)) }
+      }
+      if (pack.glow) out = screenGlow(out, 0, pack.glow)
       return out
+    }
+    case 'add_hero_title': {
+      const o = { text: cmd.text, style: cmd.style, start: cmd.start ?? 0, duration: cmd.duration ?? 3, color: cmd.color }
+      try { return touch(cmd.behind === 'object' ? behindObject(p, o) : heroTitle(p, { ...o, behind: cmd.behind !== 'none' })) } catch (e) { throw new CommandError((e as Error).message) }
+    }
+    case 'add_screen_glow': return touch(screenGlow(p, cmd.start ?? 0, cmd.duration ?? Math.max(1, projectDuration(p) - (cmd.start ?? 0))))
+    case 'presenter_layout': {
+      try { return touch(presenterLayout(p, cmd.target, ctx.media ?? {})) } catch (e) { throw new CommandError((e as Error).message) }
     }
     case 'set_caption_style': {
       if (!p.captions) throw new CommandError('Generate or import captions first')
@@ -822,6 +997,7 @@ export function describeCommand(c: Command, p: Project): string {
     case 'delete': return `Delete ${name(c.target)}`
     case 'duplicate': return `Duplicate ${name(c.target)}`
     case 'detach_audio': return `Detach audio from ${name(c.target)}`
+    case 'unlink_audio': return `Unlink audio and video of ${name(c.target)}`
     case 'add_text': return `Add text “${c.content}” at ${c.start.toFixed(1)}s for ${c.duration.toFixed(1)}s`
     case 'add_background': return `Add ${c.background.kind} background`
     case 'add_media_clip': return `Add media “${c.mediaId}” to the timeline`
@@ -855,6 +1031,18 @@ export function describeCommand(c: Command, p: Project): string {
     case 'highlight_keywords': return c.clear ? 'Clear keyword highlights' : `Highlight ${c.perCue ?? 1} keyword(s) per caption`
     case 'mark_word': return `${c.key ? 'Highlight' : 'Un-highlight'} word ${c.index + 1} of a caption`
     case 'add_emojis': return `Add emoji stickers to captions (density ${Math.round((c.density ?? 0.5) * 100)}%)`
+    case 'add_hero_title': return `Title “${c.text}”${c.behind === 'object' ? ' behind an object' : c.behind === 'none' ? '' : ' behind the person'}`
+    case 'add_screen_glow': return 'Add screen glow'
+    case 'presenter_layout': return 'Screen + presenter layout'
+    case 'set_keyframe': return `Keyframe ${c.prop} at ${c.at.toFixed(2)}s`
+    case 'remove_keyframe': return `Remove ${c.prop} keyframe(s)`
+    case 'set_chroma': return c.chroma ? `Green screen (${c.chroma.color})` : 'Remove green screen'
+    case 'set_mask': return c.mask ? `Add a ${c.mask.shape} mask` : 'Remove mask'
+    case 'set_backdrop': return c.settings ? 'Change the background' : 'Restore the original background'
+    case 'add_adjustment': return c.region ? 'Add a blur area' : 'Add an adjustment layer'
+    case 'set_region': return 'Edit the blur area'
+    case 'speed_ramp': return `Speed ramp: ${SPEED_RAMPS[c.preset].label}`
+    case 'insert_freeze': return `Freeze frame at ${c.at.toFixed(2)}s`
     case 'set_cue_emoji': return c.emoji ? `Emoji ${c.emoji} on a caption` : 'Remove emoji from a caption'
     case 'remove_silence': return `Remove silent sections${c.zoom && c.zoom > 1 ? ` + ${c.zoom}× jump-cut zoom` : ''}${c.sfx ? ` + “${c.sfx}” on cuts` : ''}`
   }

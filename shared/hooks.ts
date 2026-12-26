@@ -1,3 +1,4 @@
+import type { TitleStyleId } from './viral'
 /**
  * Short-form video "hooks" and one-click style packs.
  *
@@ -97,33 +98,61 @@ export interface StylePack {
   /** Sound effect placed on every cut by auto-cut (null = none). */
   cutSfx: string | null
   platform: string | null
+  /** where the pack is meant to be posted, and what kind of video it suits */
+  for: PackPlatform[]
+  kind: string
+  /** large title behind the person instead of a hook title */
+  title?: TitleStyleId
+  /** seconds of edge light at the start; 0 = none */
+  glow?: number
+  blurBackground?: boolean
+  punch?: boolean
+  dissolve?: boolean
+  voiceEq?: boolean
 }
 
+export type PackPlatform = 'youtube' | 'tiktok' | 'instagram'
+
 export const STYLE_PACKS: StylePack[] = [
+  { id: 'behind-head', label: 'Behind-Head Title', description: 'A huge title behind you, punch-in zooms and a clean voice.',
+    color: 'tiktok-vivid', light: 'soft-studio', lightIntensity: 0.6, caption: 'one-word', hook: 'clean-bold', hookText: 'If the VIDEOS', autoCut: { minSilence: 0.4, pad: 0.07, zoom: 1 }, platform: 'reels', cutSfx: null,
+    for: ['tiktok', 'instagram'], kind: 'Creator', title: 'stack', punch: true, voiceEq: true },
+  { id: 'apple-glow', label: 'Glow Intro', description: 'Moving colour light round the screen while a glowing title opens the video.',
+    color: 'clean-corporate', light: 'soft-studio', lightIntensity: 0.6, caption: 'glass-dark', hook: 'neon-hook', hookText: 'THE SECRET', autoCut: null, platform: 'tiktok', cutSfx: null,
+    for: ['tiktok', 'instagram', 'youtube'], kind: 'Tech', title: 'glow', glow: 4, punch: true },
+  { id: 'ig-portrait', label: 'Portrait Bokeh', description: '4:5 feed post with a blurred background and soft captions.',
+    color: 'beauty-glow', light: 'window-light', lightIntensity: 0.6, caption: 'pill-pink', hook: 'clean-bold', hookText: 'Something I learned', autoCut: null, platform: 'portrait', cutSfx: null,
+    for: ['instagram'], kind: 'Feed post', blurBackground: true, voiceEq: true },
+  { id: 'yt-long', label: 'YouTube Pro', description: 'Film colour, cross-dissolves, clear voice and a giant title behind you.',
+    color: 'cinematic-warm', light: 'soft-studio', lightIntensity: 0.6, caption: 'professional', hook: 'clean-bold', hookText: 'FOCUS', autoCut: { minSilence: 0.7, pad: 0.15, zoom: 1 }, platform: 'youtube-hd', cutSfx: null,
+    for: ['youtube'], kind: 'Long video', title: 'mega', dissolve: true, voiceEq: true },
+  { id: 'yt-shorts-bokeh', label: 'Shorts Spotlight', description: 'Blurred background, comic title behind you and fast zooms.',
+    color: 'hype-sports', light: 'rim-glow', lightIntensity: 0.5, caption: 'comic-marker', hook: 'comic-shout', hookText: 'WAIT!', autoCut: { minSilence: 0.3, pad: 0.05, zoom: 1 }, platform: 'shorts', cutSfx: 'whoosh',
+    for: ['youtube', 'tiktok'], kind: 'Shorts', title: 'outline', blurBackground: true, punch: true },
   { id: 'viral-talking-head', label: 'Viral Talking Head', description: 'Punchy colour, ring light, Hormozi-style captions, tight cuts with zoom punches.',
-    color: 'tiktok-vivid', light: 'ring-light', lightIntensity: 0.8, caption: 'hormozi', hook: 'stop-scrolling', hookText: 'STOP scrolling!', autoCut: { minSilence: 0.35, pad: 0.06, zoom: 1.1 }, platform: 'tiktok', cutSfx: 'swipe' },
+    color: 'tiktok-vivid', light: 'ring-light', lightIntensity: 0.8, caption: 'hormozi', hook: 'stop-scrolling', hookText: 'STOP scrolling!', autoCut: { minSilence: 0.35, pad: 0.06, zoom: 1.1 }, platform: 'tiktok', cutSfx: 'swipe', for: ['tiktok', 'instagram'], kind: 'Talking head' },
   { id: 'mrbeast-energy', label: 'High-energy Challenge', description: 'Loud colour, comic captions and an aggressive jump-cut pace.',
-    color: 'hype-sports', light: 'rim-glow', lightIntensity: 0.6, caption: 'mrbeast', hook: 'comic-shout', hookText: 'You won’t believe this', autoCut: { minSilence: 0.3, pad: 0.04, zoom: 1.12 }, platform: 'shorts', cutSfx: 'whoosh' },
+    color: 'hype-sports', light: 'rim-glow', lightIntensity: 0.6, caption: 'mrbeast', hook: 'comic-shout', hookText: 'You won’t believe this', autoCut: { minSilence: 0.3, pad: 0.04, zoom: 1.12 }, platform: 'shorts', cutSfx: 'whoosh', for: ['youtube', 'tiktok'], kind: 'Challenge' },
   { id: 'podcast-clip', label: 'Podcast Clip', description: 'Warm studio look, readable captions, gentle silence trimming.',
-    color: 'podcast-studio', light: 'soft-studio', lightIntensity: 0.7, caption: 'youtube-explainer', hook: 'pov-card', hookText: 'The one thing nobody says about this', autoCut: { minSilence: 0.6, pad: 0.12, zoom: 1.06 }, platform: 'reels', cutSfx: null },
+    color: 'podcast-studio', light: 'soft-studio', lightIntensity: 0.7, caption: 'youtube-explainer', hook: 'pov-card', hookText: 'The one thing nobody says about this', autoCut: { minSilence: 0.6, pad: 0.12, zoom: 1.06 }, platform: 'reels', cutSfx: null, for: ['instagram', 'youtube'], kind: 'Podcast' },
   { id: 'aesthetic-vlog', label: 'Aesthetic Vlog', description: 'Golden warmth, golden-hour light and soft script captions.',
-    color: 'golden-vlog', light: 'golden-hour', lightIntensity: 0.7, caption: 'soft-pastel', hook: 'clean-bold', hookText: 'A day in my life', autoCut: null, platform: 'reels', cutSfx: null },
+    color: 'golden-vlog', light: 'golden-hour', lightIntensity: 0.7, caption: 'soft-pastel', hook: 'clean-bold', hookText: 'A day in my life', autoCut: null, platform: 'reels', cutSfx: null, for: ['instagram'], kind: 'Vlog' },
   { id: 'cinematic-story', label: 'Cinematic Story', description: 'Film colour, dramatic light, restrained subtitles and a quiet reveal hook.',
-    color: 'cinematic-warm', light: 'dramatic', lightIntensity: 0.5, caption: 'cinema', hook: 'typewriter', hookText: 'This is the story nobody told you', autoCut: null, platform: 'youtube-hd', cutSfx: null },
+    color: 'cinematic-warm', light: 'dramatic', lightIntensity: 0.5, caption: 'cinema', hook: 'typewriter', hookText: 'This is the story nobody told you', autoCut: null, platform: 'youtube-hd', cutSfx: null, for: ['youtube'], kind: 'Story' },
   { id: 'neon-gaming', label: 'Neon Gaming', description: 'RGB colour, neon light, karaoke captions and fast cuts.',
-    color: 'gaming-rgb', light: 'neon-night', lightIntensity: 0.6, caption: 'gaming-green', hook: 'neon-hook', hookText: 'INSANE clutch', autoCut: { minSilence: 0.35, pad: 0.05, zoom: 1.1 }, platform: 'shorts', cutSfx: 'glitch' },
+    color: 'gaming-rgb', light: 'neon-night', lightIntensity: 0.6, caption: 'gaming-green', hook: 'neon-hook', hookText: 'INSANE clutch', autoCut: { minSilence: 0.35, pad: 0.05, zoom: 1.1 }, platform: 'shorts', cutSfx: 'glitch', for: ['youtube', 'tiktok'], kind: 'Gaming' },
   { id: 'edu-explainer', label: 'Educational Explainer', description: 'Clean bright look, boxed captions, listicle-style hook.',
-    color: 'clean-corporate', light: 'soft-studio', lightIntensity: 0.6, caption: 'youtube-explainer', hook: 'highlight-box', hookText: '3 mistakes you’re making', autoCut: { minSilence: 0.5, pad: 0.1, zoom: 1.05 }, platform: 'youtube-hd', cutSfx: null },
+    color: 'clean-corporate', light: 'soft-studio', lightIntensity: 0.6, caption: 'tag-black', hook: 'highlight-box', hookText: '3 mistakes you’re making', autoCut: { minSilence: 0.5, pad: 0.1, zoom: 1.05 }, platform: 'youtube-hd', cutSfx: null, for: ['youtube'], kind: 'Education' },
   { id: 'beauty-glow', label: 'Beauty & Lifestyle', description: 'High-key glow, pastel captions, relatable POV hook.',
-    color: 'beauty-glow', light: 'high-key-beauty', lightIntensity: 0.7, caption: 'soft-pastel', hook: 'pov-card', hookText: 'POV: you finally found it', autoCut: { minSilence: 0.5, pad: 0.1, zoom: 1.05 }, platform: 'reels', cutSfx: null },
+    color: 'beauty-glow', light: 'high-key-beauty', lightIntensity: 0.7, caption: 'lavender-soft', hook: 'pov-card', hookText: 'POV: you finally found it', autoCut: { minSilence: 0.5, pad: 0.1, zoom: 1.05 }, platform: 'reels', cutSfx: null, for: ['instagram'], kind: 'Beauty' },
   { id: 'travel-reel', label: 'Travel Reel', description: 'Vibrant landscapes, sunset glow and bold impact captions.',
-    color: 'travel-pop', light: 'sunset-glow', lightIntensity: 0.5, caption: 'bebas-impact', hook: 'clean-bold', hookText: 'Hidden gem you must visit', autoCut: null, platform: 'reels', cutSfx: null },
+    color: 'travel-pop', light: 'sunset-glow', lightIntensity: 0.5, caption: 'bebas-impact', hook: 'clean-bold', hookText: 'Hidden gem you must visit', autoCut: null, platform: 'reels', cutSfx: null, for: ['instagram'], kind: 'Travel' },
   { id: 'food-reel', label: 'Food Reel', description: 'Warm, appetising colour with highlight-box captions.',
-    color: 'food-delicious', light: 'window-light', lightIntensity: 0.6, caption: 'highlight-box', hook: 'highlight-box', hookText: 'Wait for the last bite', autoCut: { minSilence: 0.45, pad: 0.08, zoom: 1.06 }, platform: 'tiktok', cutSfx: 'swipe' },
+    color: 'food-delicious', light: 'window-light', lightIntensity: 0.6, caption: 'highlight-box', hook: 'highlight-box', hookText: 'Wait for the last bite', autoCut: { minSilence: 0.45, pad: 0.08, zoom: 1.06 }, platform: 'tiktok', cutSfx: 'swipe', for: ['tiktok', 'instagram'], kind: 'Food' },
   { id: 'moody-edit', label: 'Moody Edit', description: 'Matte moody grade, low-key light and minimal subtitles.',
-    color: 'matte-moody', light: 'low-key-noir', lightIntensity: 0.5, caption: 'minimal', hook: 'typewriter', hookText: 'Some things stay with you', autoCut: null, platform: 'reels', cutSfx: null },
+    color: 'matte-moody', light: 'low-key-noir', lightIntensity: 0.5, caption: 'minimal', hook: 'typewriter', hookText: 'Some things stay with you', autoCut: null, platform: 'reels', cutSfx: null, for: ['instagram'], kind: 'Mood' },
   { id: 'sinhala-viral', label: 'සිංහල Viral', description: 'Vivid colour, ring light, Sigiri captions and a Sinhala hook.',
-    color: 'tiktok-vivid', light: 'ring-light', lightIntensity: 0.7, caption: 'sinhala-sigiri', hook: 'sinhala-bold', hookText: 'මේක බලන්නම ඕනේ!', autoCut: { minSilence: 0.4, pad: 0.08, zoom: 1.08 }, platform: 'tiktok', cutSfx: 'swipe' },
+    color: 'tiktok-vivid', light: 'ring-light', lightIntensity: 0.7, caption: 'sinhala-sigiri', hook: 'sinhala-bold', hookText: 'මේක බලන්නම ඕනේ!', autoCut: { minSilence: 0.4, pad: 0.08, zoom: 1.08 }, platform: 'tiktok', cutSfx: 'swipe', for: ['tiktok', 'instagram', 'youtube'], kind: 'සිංහල' },
 ]
 export const stylePackById = (id: string) => STYLE_PACKS.find((p) => p.id === id)
 

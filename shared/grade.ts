@@ -217,4 +217,4 @@ export function previewActive(g: ColorGrade, detail = true): boolean {
 }
 
 /** Stable key for a grade so filters can be de-duplicated / memoised. */
-export const gradeKey = (g: ColorGrade) => JSON.stringify([g.denoise ?? 0, g.exposure, g.brightness, g.contrast, g.saturation, g.vibrance, g.temperature, g.tint, g.highlights, g.shadows, g.whites, g.blacks, g.gamma, g.fade, g.hue, g.sharpness, g.clarity, g.vignette, g.glow, g.wheels, g.curves, g.lut])
+export const gradeKey = (g: ColorGrade) => JSON.stringify([g.hsl ?? 0, g.denoise ?? 0, g.exposure, g.brightness, g.contrast, g.saturation, g.vibrance, g.temperature, g.tint, g.highlights, g.shadows, g.whites, g.blacks, g.gamma, g.fade, g.hue, g.sharpness, g.clarity, g.vignette, g.glow, g.wheels, g.curves, g.lut])

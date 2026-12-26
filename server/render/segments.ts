@@ -4,6 +4,7 @@
  * full-length subtitle script (shifted in time), so neither is affected by where a pass ends.
  */
 import { clipEnd, shiftReframe } from '../../shared/timeline'
+import { shiftKeys } from '../../shared/effects'
 import type { Clip } from '../../shared/types'
 
 export interface Window { from: number; to: number }
@@ -16,7 +17,7 @@ export function sliceClip(c: Clip, w: Window, fps: number): Clip | null {
   const lead = start - c.start
   const timed = c.type === 'video'
   return {
-    ...c,
+    ...shiftKeys(c, lead),
     start: start - w.from,
     duration: end - start,
     in: timed ? c.in + lead * c.speed : c.in,

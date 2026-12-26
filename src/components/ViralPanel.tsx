@@ -1,25 +1,37 @@
 import React, { useState } from 'react'
-import { AUTOCUT_LEVELS, HOOK_LINES, HOOK_TEMPLATES, STYLE_PACKS, hookTemplateById, stylePackById } from '@shared/hooks'
+import { AUTOCUT_LEVELS, HOOK_LINES, HOOK_TEMPLATES, STYLE_PACKS, hookTemplateById, stylePackById, type PackPlatform, type StylePack } from '@shared/hooks'
+import { platformById } from '@shared/formats'
+import { mainTrackId } from '@shared/magnet'
+import { TITLE_STYLES, type TitleStyleId } from '@shared/viral'
+import type { FrameStyle } from '@shared/frame'
+import { defaultBackdrop, type Clip } from '@shared/types'
+import { restoreBackground, setBackdrop } from '../lib/toolJobs'
+import { placeCaptions } from '@shared/commands'
+import { CAPTION_PRESETS } from '@shared/presets'
+import { CutStatus } from './CutStatus'
+import './viral.css'
 import { projectDuration } from '@shared/timeline'
 import { useEditor } from '../store/editor'
 import { autoCut, ensureSfx } from '../lib/aiJobs'
-import { ColorField, Section, Slider, Toggle } from './ui'
+import { ColorField, Section, Select, Slider, Toggle } from './ui'
 import { SfxSelect } from './SfxPicker'
 import * as Ic from './icons'
 
-/** Hooks, auto-cut and one-click style packs for short-form (TikTok / Reels / Shorts) videos. */
+/** Style packs, titles, frames, hooks and auto-cut for YouTube, TikTok and Instagram videos. */
 export const ViralPanel: React.FC = () => {
-  const [tab, setTab] = useState<'packs' | 'hook' | 'cut'>('packs')
+  const [tab, setTab] = useState<'packs' | 'titles' | 'frames' | 'hook' | 'cut'>('packs')
   const hasVideo = useEditor((s) => s.project!.clips.some((c) => c.type === 'video'))
   return (
     <>
       <div className="panel-head"><h2>Viral toolkit</h2></div>
-      <div className="tabs">
-        {([['packs', 'Style packs'], ['hook', 'Hooks'], ['cut', 'Auto cut']] as const).map(([id, l]) => <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{l}</button>)}
+      <div className="tabs viral-tabs">
+        {([['packs', 'Packs'], ['titles', 'Titles'], ['frames', 'Frames'], ['hook', 'Hooks'], ['cut', 'Auto cut']] as const).map(([id, l]) => <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{l}</button>)}
       </div>
       <div className="panel-body">
-        {!hasVideo && <div className="note warn">Add a video to the timeline first — these tools edit the clips on it.</div>}
+        {!hasVideo && <div className="note warn">Add a video to the timeline first.</div>}
         {tab === 'packs' && <Packs />}
+        {tab === 'titles' && <Titles />}
+        {tab === 'frames' && <Frames />}
         {tab === 'hook' && <Hooks />}
         {tab === 'cut' && <AutoCut />}
       </div>
@@ -38,44 +50,210 @@ const useBusy = () => {
 }
 
 // ───────────────────────── style packs ─────────────────────────
+const PLATFORM_TABS: { id: PackPlatform | 'all'; label: string }[] = [{ id: 'all', label: 'All' }, { id: 'youtube', label: 'YouTube' }, { id: 'tiktok', label: 'TikTok' }, { id: 'instagram', label: 'Instagram' }]
+const mainVideos = () => { const p = useEditor.getState().project!; const main = mainTrackId(p); return p.clips.filter((c) => c.trackId === main && c.type === 'video') }
+
+/** A small drawing of what the pack does: frame shape, title, blur, glow and caption position. */
+const PackArt: React.FC<{ pack: StylePack }> = ({ pack }) => {
+  const size = platformById(pack.platform)
+  const cap = CAPTION_PRESETS.find((x) => x.id === pack.caption)?.style
+  const hue = [...pack.id].reduce((n, c) => n + c.charCodeAt(0), 0) % 360
+  return (
+    <div className="pack-art">
+      <div className={`pack-screen ${pack.glow ? 'glow' : ''}`} style={{ aspectRatio: size ? `${size.width}/${size.height}` : '9/16' }}>
+        <div className={`pack-bg ${pack.blurBackground ? 'blur' : ''}`} style={{ background: `linear-gradient(160deg, hsl(${hue} 45% 42%), hsl(${(hue + 50) % 360} 40% 16%))` }} />
+        {pack.title && <span className={`pack-title ${pack.title}`}>{pack.title === 'stack' ? <><small>If the</small>VIDEOS</> : pack.hookText}</span>}
+        <i className="pack-head" /><i className="pack-body" />
+        {!pack.title && <span className="pack-hook">{pack.hookText}</span>}
+        {cap && <b className="pack-cap" style={{ background: cap.box ? cap.boxColor : 'transparent', color: cap.box ? cap.color : cap.highlightColor, fontFamily: `'${cap.font}', sans-serif` }}>Aa caption</b>}
+      </div>
+    </div>
+  )
+}
+
 const Packs: React.FC = () => {
-  const [opt, setOpt] = useState({ color: true, light: true, captions: true, hook: true, sfx: true, cut: false })
+  const [platform, setPlatform] = useState<PackPlatform | 'all'>('all')
+  const [opt, setOpt] = useState({ format: true, color: true, light: true, captions: true, hook: true, sfx: true, cut: false })
   const [hookText, setHookText] = useState('')
+  const [where, setWhere] = useState({ captions: 'front', title: 'pack', background: 'pack' })
   const [lastPack, setLastPack] = useState<string | null>(null)
   const { busy, run } = useBusy()
   const apply = (id: string) => run(async () => {
     const s = useEditor.getState(), pack = stylePackById(id)!
     if (opt.sfx) await ensureSfx()
     s.beginTxn()
-    try { s.dispatch({ action: 'apply_style_pack', pack: id, color: opt.color, light: opt.light, captions: opt.captions, hook: opt.hook, hookText: hookText.trim() || undefined, sfx: opt.sfx }) } finally { s.endTxn() }
+    try {
+      s.dispatch({
+        action: 'apply_style_pack', pack: id, color: opt.color, light: opt.light, captions: opt.captions, hook: opt.hook, hookText: hookText.trim() || undefined, sfx: opt.sfx, format: opt.format,
+        captionsBehind: where.captions === 'behind', titleBehind: where.title === 'pack' ? undefined : where.title === 'behind',
+        blur: where.background === 'pack' ? undefined : where.background === 'blur',
+      })
+    } finally { s.endTxn() }
     setLastPack(id)
-    if (opt.cut && pack.autoCut) {
-      const r = await autoCut({ ...pack.autoCut, thresholdDb: -35, sfx: opt.sfx ? pack.cutSfx : null })
-      s.toast('success', `${pack.label} applied · auto-cut removed ${r.count} pause${r.count === 1 ? '' : 's'} (${r.totalSeconds}s)`)
-    } else s.toast('success', `${pack.label} applied`)
+    if (opt.cut && pack.autoCut) await autoCut({ ...pack.autoCut, thresholdDb: -35, sfx: opt.sfx ? pack.cutSfx : null })
+    const cues = useEditor.getState().project!.captions?.cues.length
+    s.toast('success', `${pack.label} applied${opt.captions && !cues ? ' · caption style saved: generate captions to see it' : ''}`)
   })
-  const pack = lastPack ? stylePackById(lastPack) : null
+  const packs = STYLE_PACKS.filter((p) => platform === 'all' || p.for.includes(platform))
+  const toggle = (key: keyof typeof opt, label: string) => <Toggle label={label} on={opt[key]} onChange={(v) => setOpt({ ...opt, [key]: v })} />
   return (
     <>
-      <Section title="What to apply">
-        <Toggle label="Colour look" on={opt.color} onChange={(v) => setOpt({ ...opt, color: v })} />
-        <Toggle label="Lighting" on={opt.light} onChange={(v) => setOpt({ ...opt, light: v })} />
-        <Toggle label="Caption style" on={opt.captions} onChange={(v) => setOpt({ ...opt, captions: v })} />
-        <Toggle label="Hook title + punch-in" on={opt.hook} onChange={(v) => setOpt({ ...opt, hook: v })} />
-        <Toggle label="Sound effects (hook + cuts)" on={opt.sfx} onChange={(v) => setOpt({ ...opt, sfx: v })} />
-        <Toggle label="Auto-cut (needs speech audio)" on={opt.cut} onChange={(v) => setOpt({ ...opt, cut: v })} />
-        {opt.hook && <input className="input" placeholder="Hook text (leave empty for the pack's default)" value={hookText} onChange={(e) => setHookText(e.target.value)} />}
-      </Section>
-      <Section title="Packs">
-        <div className="preset-grid">
-          {STYLE_PACKS.map((p) => (
-            <button key={p.id} className={`preset ${lastPack === p.id ? 'active' : ''}`} disabled={busy} onClick={() => apply(p.id)}>
-              <b>{p.label}</b><span>{p.description}</span>
+      <div className="chips">{PLATFORM_TABS.map((t) => <button key={t.id} className={`chip ${platform === t.id ? 'active' : ''}`} onClick={() => setPlatform(t.id)}>{t.label}</button>)}</div>
+      <details className="cap-group">
+        <summary>What a pack changes</summary>
+        {toggle('format', 'Video size for the platform')}
+        {toggle('color', 'Colour look')}
+        {toggle('light', 'Lighting')}
+        {toggle('captions', 'Caption style')}
+        {toggle('hook', 'Opening title')}
+        {toggle('sfx', 'Sound effects')}
+        {toggle('cut', 'Cut the pauses')}
+      </details>
+      <Select label="Captions" value={where.captions} options={[{ value: 'front', label: 'In front of me' }, { value: 'behind', label: 'Behind my head' }]} onChange={(captions) => setWhere({ ...where, captions })} />
+      <Select label="Title" value={where.title} options={[{ value: 'pack', label: 'As the pack does it' }, { value: 'behind', label: 'Behind my head' }, { value: 'front', label: 'In front of me' }]} onChange={(title) => setWhere({ ...where, title })} />
+      <Select label="Background" value={where.background} options={[{ value: 'pack', label: 'As the pack does it' }, { value: 'blur', label: 'Blur it' }, { value: 'keep', label: 'Do not blur' }]} onChange={(background) => setWhere({ ...where, background })} />
+      <CutStatus />
+      {opt.hook && <input className="input" placeholder="Your title text (optional)" aria-label="Title text" value={hookText} onChange={(e) => setHookText(e.target.value)} />}
+      <div className="pack-grid">
+        {packs.map((p) => {
+          const size = platformById(p.platform)
+          return (
+            <button key={p.id} className={`pack ${lastPack === p.id ? 'active' : ''}`} disabled={busy} title={p.description} onClick={() => apply(p.id)}>
+              <PackArt pack={p} />
+              <b>{p.label}</b>
+              <span>{p.kind} · {size?.aspect}</span>
+              <em>{[p.title && 'Behind title', p.blurBackground && 'Blur', p.glow && 'Glow', p.dissolve && 'Dissolve', p.punch && 'Zoom'].filter(Boolean).join(' · ')}</em>
+            </button>
+          )
+        })}
+      </div>
+      <div className="faint" style={{ fontSize: 11 }}>{busy ? 'Working…' : 'One click applies a pack. Undo (⌘/Ctrl + Z) takes it back.'}</div>
+    </>
+  )
+}
+
+// ───────────────────────── titles ─────────────────────────
+const BehindNow: React.FC = () => {
+  const project = useEditor((s) => s.project)!
+  const selection = useEditor((s) => s.selection)
+  const main = mainTrackId(project)
+  const items = project.clips.filter((c) => selection.includes(c.id) && c.trackId !== main && (c.type === 'text' || c.type === 'image' || c.type === 'video'))
+  // off while any clip is still sharp, so one click blurs the ones that were missed
+  const videos = mainVideos()
+  const blurred = videos.length > 0 && videos.every((c) => c.backdrop)
+  const d = () => useEditor.getState().dispatch
+  const each = (fn: () => void) => { const s = useEditor.getState(); s.beginTxn(); try { fn() } finally { s.endTxn() } }
+  return (
+    <Section title="On your video now">
+      <Toggle label="Captions behind my head" on={!!project.captions?.style.behind} onChange={(on) => project.captions
+        ? d()({ action: 'set_caption_style', settings: placeCaptions(project.captions.style, on) })
+        : useEditor.getState().toast('info', 'Generate captions first')} />
+      <Toggle label={items.length ? 'Selected item behind my head' : 'Selected text or image behind me (select one)'} on={items.length > 0 && items.every((c) => c.behind)}
+        onChange={(on) => items.length && useEditor.getState().mutate((p) => ({ ...p, clips: p.clips.map((c) => (items.some((x) => x.id === c.id) ? { ...c, behind: on ? { outline: 0, color: '#ffffff' } : null, onTop: false } : c)) }))} />
+      <Toggle label="Blur my background (all clips)" on={blurred} onChange={(on) => each(() => { for (const c of mainVideos()) on ? setBackdrop(c.id, { ...defaultBackdrop(), blur: 0.45 }) : restoreBackground(c.id) })} />
+      <CutStatus />
+    </Section>
+  )
+}
+
+const Titles: React.FC = () => {
+  const playhead = useEditor((s) => s.playhead)
+  const [style, setStyle] = useState<TitleStyleId>('stack')
+  const [text, setText] = useState('If the VIDEOS')
+  const [behind, setBehind] = useState<'person' | 'object' | 'none'>('person')
+  const [duration, setDuration] = useState(3)
+  const add = () => {
+    const s = useEditor.getState()
+    s.beginTxn()
+    try { s.dispatch({ action: 'add_hero_title', text: text.trim(), style, start: +playhead.toFixed(2), duration, behind }) } finally { s.endTxn() }
+    if (behind === 'object') {
+      const copy = useEditor.getState().project!.clips.find((c) => c.name === 'Object cover' && Math.abs(c.start - playhead) < 0.5)
+      if (copy) s.select([copy.id])
+      s.toast('info', 'Now fit the mask around your object: Clip panel → Mask')
+    }
+  }
+  const pick = (id: TitleStyleId) => { setStyle(id); if (TITLE_STYLES.some((t) => t.sample.join(' ') === text)) setText(TITLE_STYLES.find((t) => t.id === id)!.sample.join(' ')) }
+  return (
+    <>
+      <BehindNow />
+      <div className="pack-grid">
+        {TITLE_STYLES.map((t) => (
+          <button key={t.id} className={`pack ${style === t.id ? 'active' : ''}`} onClick={() => pick(t.id)}>
+            <div className={`title-art ${t.id}`}>
+              {t.sample.length > 1 && <small style={{ color: t.accent }}><i>{t.sample[0]}</i><i>{t.sample[1]}</i></small>}
+              <strong style={{ color: t.id === 'outline' ? t.accent : '#fff', textShadow: t.id === 'glow' ? `0 0 12px ${t.accent}` : undefined }}>{t.sample[t.sample.length - 1]}</strong>
+            </div>
+            <b>{t.label}</b>
+          </button>
+        ))}
+      </div>
+      <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="1 to 4 words" aria-label="Title words" maxLength={60} />
+      <Select label="Put it" value={behind} options={[{ value: 'person', label: 'Behind my head' }, { value: 'object', label: 'Behind an object' }, { value: 'none', label: 'In front' }]} onChange={(v) => setBehind(v as 'person')} />
+      <Slider label="Length" value={duration} min={1} max={10} step={0.5} def={3} unit="s" onChange={setDuration} />
+      <button className="btn primary" disabled={!text.trim()} onClick={add}><Ic.Sparkle size={14} />Add at playhead</button>
+      <div className="faint" style={{ fontSize: 11 }}>{behind === 'person' ? 'You are cut out automatically, so the words go behind your head. It takes a moment.' : behind === 'object' ? 'Works when the camera and the object stay still: you place a mask over the object.' : 'A normal title over the video.'}</div>
+    </>
+  )
+}
+
+// ───────────────────────── frames and layouts ─────────────────────────
+const FRAMES: { id: FrameStyle | null; label: string }[] = [
+  { id: null, label: 'None' }, { id: 'card', label: 'Rounded card' }, { id: 'gradient', label: 'Colour border' }, { id: 'glow', label: 'Glow light' },
+  { id: 'window', label: 'Screen window' }, { id: 'phone', label: 'Phone' }, { id: 'border', label: 'White border' },
+]
+
+const Frames: React.FC = () => {
+  const project = useEditor((s) => s.project)!
+  const selection = useEditor((s) => s.selection)
+  const playhead = useEditor((s) => s.playhead)
+  const main = mainTrackId(project)
+  const picture = (c: Clip) => c.type === 'video' || c.type === 'image'
+  const under = (c: Clip) => playhead >= c.start && playhead < c.start + c.duration
+  const selected = project.clips.filter((c) => selection.includes(c.id) && picture(c))
+  const targets = selected.length ? selected : project.clips.filter((c) => picture(c) && c.trackId === main && under(c))
+  // the presenter is the video lying over the screen recording: the selected one, else the one at the playhead
+  const camera = [...selected, ...project.clips.filter(under), ...project.clips].find((c) => c.type === 'video' && c.trackId !== main && c.name !== 'Object cover')
+
+  const setFrame = (frame: FrameStyle | null) => {
+    const s = useEditor.getState()
+    if (!targets.length) return s.toast('info', 'Select a video or image first')
+    s.beginTxn()
+    try {
+      for (const c of targets) {
+        s.dispatch({ action: 'set_frame', target: c.id, frame })
+        // an outside border needs room, or it falls off the screen
+        if (frame && frame !== 'glow' && c.transform.scale >= 1 && c.transform.x === 0 && c.transform.y === 0) s.dispatch({ action: 'set_transform', target: c.id, settings: { fit: 'contain', scale: 0.86 } })
+      }
+    } finally { s.endTxn() }
+  }
+  const layout = (fn: () => void) => { const s = useEditor.getState(); s.beginTxn(); try { fn() } finally { s.endTxn() } }
+  const split = () => layout(() => {
+    const s = useEditor.getState()
+    s.dispatch({ action: 'set_layout', target: camera!.id, layout: project.settings.height > project.settings.width ? 'split-top' : 'split-left', fill: true })
+    if (s.project!.captions) s.dispatch({ action: 'set_caption_style', settings: { positionY: 0.5 } })
+  })
+  return (
+    <>
+      <Section title="Frame">
+        <div className="frame-grid">
+          {FRAMES.map((f) => (
+            <button key={f.label} className={`frame-pick ${targets.length && targets.every((c) => (c.frame ?? null) === f.id) ? 'active' : ''}`} onClick={() => setFrame(f.id)}>
+              <i className={`frame-art ${f.id ?? 'none'}`} /><span>{f.label}</span>
             </button>
           ))}
         </div>
-        {pack && <div className="note">Applied <b>{pack.label}</b>: colour <b>{pack.color}</b>, light <b>{pack.light}</b>, captions <b>{pack.caption}</b>, hook <b>{pack.hook}</b>. Everything is editable in the Color, Light, Captions and Text panels, and one undo reverts the lot.</div>}
-        <div className="note">A pack only combines settings you already have — it never changes your footage. Caption styling is saved even before captions exist, and applies when you generate them.</div>
+      </Section>
+      <Section title="Screen glow">
+        <div className="row">
+          <button className="btn sm" onClick={() => layout(() => useEditor.getState().dispatch({ action: 'add_screen_glow', start: playhead, duration: 4 }))}>4 s from playhead</button>
+          <button className="btn sm" onClick={() => layout(() => useEditor.getState().dispatch({ action: 'add_screen_glow', start: 0 }))}>Whole video</button>
+        </div>
+        <div className="faint" style={{ fontSize: 11 }}>Moving colour light round the edges, like a phone assistant. Delete it from the “Glow” track.</div>
+      </Section>
+      <Section title="Layouts">
+        <button className="btn sm" disabled={!camera} onClick={() => layout(() => useEditor.getState().dispatch({ action: 'presenter_layout', target: camera!.id }))}>Screen video + me in a card</button>
+        <button className="btn sm" disabled={!camera} onClick={split}>Split screen, captions in the middle</button>
+        <div className="faint" style={{ fontSize: 11 }}>{camera ? `Uses “${camera.name}” as you, over the main video.` : 'Put the screen recording on Video 1 and your camera video on a track above it.'}</div>
       </Section>
     </>
   )

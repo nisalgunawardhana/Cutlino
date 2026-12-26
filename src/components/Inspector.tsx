@@ -1,7 +1,8 @@
+import { hasDetachedAudio, isLinkedAV } from '@shared/timeline'
 import React from 'react'
 import type { Clip, TextStyle } from '@shared/types'
+import { TEXT_ANIMATIONS } from '@shared/textLibrary'
 import { PLATFORMS } from '@shared/formats'
-import { FONT_FAMILIES } from '@shared/presets'
 import { clipEnd, fmtTime } from '@shared/timeline'
 import { MIN_KEEP } from '@shared/crop'
 import { mainTrackId } from '@shared/magnet'
@@ -11,8 +12,10 @@ import { isBehind, missingSubjects, subjectWindows } from '@shared/behind'
 import { redoCutout } from '../lib/autoCutout'
 import { CutStatus } from './CutStatus'
 import { useEditor } from '../store/editor'
+import { AdjustmentSection, BackgroundSection, KeyAndMask, Keyframes, PrivacyBlur, SpeedTools, ToneSection } from './ClipEffects'
 import { AlignGrid } from './PositionMenu'
 import { ColorField, NumberInput, Section, Select, Slider, Toggle } from './ui'
+import { FontPicker } from './FontPicker'
 
 const txn = { onStart: () => useEditor.getState().beginTxn(), onEnd: () => useEditor.getState().endTxn() }
 
@@ -82,6 +85,8 @@ const ClipInspector: React.FC<{ clip: Clip }> = ({ clip: c }) => {
         <div className="row"><button className="btn sm" onClick={() => useEditor.getState().splitAtPlayhead()}>Split</button><button className="btn sm" onClick={() => d({ action: 'duplicate', target: c.id })}>Duplicate</button><button className="btn sm danger" onClick={() => { d({ action: 'delete', target: c.id, ripple: useEditor.getState().ripple }); useEditor.getState().select([]) }}>Delete</button></div>
       </Section>
 
+      {c.type === 'adjustment' && <AdjustmentSection clip={c} />}
+      {c.type === 'video' && <BackgroundSection clip={c} />}
       {visual && <BehindSection clip={c} />}
       {(c.type === 'video' || c.type === 'image') && <ScreenSection clip={c} />}
       {c.type === 'text' && c.text && <TextSection clip={c} />}
@@ -124,6 +129,16 @@ const ClipInspector: React.FC<{ clip: Clip }> = ({ clip: c }) => {
         </Section>
       )}
 
+      {(c.type === 'video' || c.type === 'image' || c.type === 'audio') && (
+        <Section title="Animate &amp; effects">
+          <Keyframes clip={c} props={c.type === 'audio' ? ['volume'] : hasAudio ? ['x', 'y', 'scale', 'opacity', 'volume'] : ['x', 'y', 'scale', 'opacity']} />
+          {c.type !== 'audio' && <KeyAndMask clip={c} />}
+          {hasAudio && <ToneSection clip={c} />}
+        </Section>
+      )}
+      {timed && <SpeedTools clip={c} />}
+      {c.type === 'video' && <PrivacyBlur clip={c} />}
+
       {timed && (
         <Section title="Speed">
           <Slider label="Speed" value={c.speed} min={0.25} max={4} step={0.05} def={1} onChange={(v) => d({ action: 'set_speed', target: c.id, speed: v })} {...txn} unit="×" />
@@ -140,6 +155,7 @@ const ClipInspector: React.FC<{ clip: Clip }> = ({ clip: c }) => {
 
       {hasAudio && (
         <Section title="Audio">
+          <AudioLinkButtons clip={c} />
           <Slider label="Volume" value={c.audio.volume} min={0} max={2} step={0.01} def={1} onChange={(v) => d({ action: 'set_audio', target: c.id, settings: { volume: v } })} {...txn} />
           <Toggle label="Mute" on={c.audio.muted} onChange={(v) => d({ action: 'set_audio', target: c.id, settings: { muted: v } })} />
           <Slider label="Fade in" value={c.audio.fadeIn} min={0} max={Math.max(1, c.duration / 2)} step={0.05} onChange={(v) => d({ action: 'set_audio', target: c.id, settings: { fadeIn: v } })} {...txn} unit="s" />
@@ -228,7 +244,7 @@ const ScreenSection: React.FC<{ clip: Clip }> = ({ clip: c }) => {
       )}
       {!c.reframe && (
         <Section title="Frame">
-          <Select value={c.frame ?? 'none'} options={[{ value: 'none', label: 'No frame' }, { value: 'window', label: 'Screen window' }, { value: 'phone', label: 'Phone' }, { value: 'border', label: 'White border' }]}
+          <Select value={c.frame ?? 'none'} options={[{ value: 'none', label: 'No frame' }, { value: 'window', label: 'Screen window' }, { value: 'phone', label: 'Phone' }, { value: 'border', label: 'White border' }, { value: 'card', label: 'Rounded card' }, { value: 'gradient', label: 'Colour border' }, { value: 'glow', label: 'Glow light' }]}
             onChange={(v) => d({ action: 'set_frame', target: c.id, frame: v === 'none' ? null : (v as NonNullable<Clip['frame']>) })} />
         </Section>
       )}
@@ -244,14 +260,13 @@ const TransitionRow: React.FC<{ clip: Clip; edge: 'in' | 'out' }> = ({ clip, edg
   const clear = () => useEditor.getState().mutate((p) => ({ ...p, clips: p.clips.map((x) => (x.id === clip.id ? { ...x, [edge === 'in' ? 'transitionIn' : 'transitionOut']: null } : x)) }))
   return (
     <div className="col" style={{ gap: 4 }}>
-      <Select label={edge === 'in' ? 'In' : 'Out'} value={t?.type ?? 'none'} options={[{ value: 'none', label: 'None' }, { value: 'fade', label: 'Fade / dissolve' }, { value: 'zoom', label: 'Zoom + fade' }, { value: 'slide-left', label: 'Slide left' }, { value: 'slide-right', label: 'Slide right' }, { value: 'slide-up', label: 'Slide up' }, { value: 'slide-down', label: 'Slide down' }]}
+      <Select label={edge === 'in' ? 'In' : 'Out'} value={t?.type ?? 'none'} options={[{ value: 'none', label: 'None' }, { value: 'fade', label: 'Fade' }, ...(edge === 'in' ? [{ value: 'dissolve', label: 'Cross-dissolve' }] : []), { value: 'zoom', label: 'Zoom + fade' }, { value: 'slide-left', label: 'Slide left' }, { value: 'slide-right', label: 'Slide right' }, { value: 'slide-up', label: 'Slide up' }, { value: 'slide-down', label: 'Slide down' }]}
         onChange={(v) => (v === 'none' ? clear() : d({ action: 'add_transition', target: clip.id, type: v as any, duration: t?.duration ?? 0.5, edge }))} />
       {t && <Slider label="Duration" value={t.duration} min={0.1} max={Math.min(3, clip.duration / 2)} step={0.05} onChange={(v) => d({ action: 'add_transition', target: clip.id, type: t.type, duration: v, edge })} {...txn} unit="s" />}
     </div>
   )
 }
 
-const FONT_OPTS = FONT_FAMILIES.map((f) => ({ value: f.family, label: f.family + (f.sinhala ? ' (සිංහල)' : '') }))
 const TextSection: React.FC<{ clip: Clip }> = ({ clip: c }) => {
   const tx = c.text!
   const s = tx.style
@@ -260,7 +275,7 @@ const TextSection: React.FC<{ clip: Clip }> = ({ clip: c }) => {
   return (
     <Section title="Text">
       <textarea className="textarea" rows={3} value={tx.content} onChange={(e) => patch({ content: e.target.value })} style={{ fontFamily: 'var(--font)' }} />
-      <Select label="Font" value={s.font} options={FONT_OPTS} onChange={(v) => patch({ font: v })} />
+      <FontPicker value={s.font} onChange={(v) => patch({ font: v })} />
       <Slider label="Size" value={s.size} min={12} max={600} step={1} def={72} onChange={(v) => patch({ size: v })} {...txn} />
       <Slider label="Weight" value={s.weight} min={100} max={900} step={100} def={700} onChange={(v) => patch({ weight: v })} {...txn} />
       <ColorField label="Colour" value={s.color} onChange={(v) => patch({ color: v })} />
@@ -274,7 +289,22 @@ const TextSection: React.FC<{ clip: Clip }> = ({ clip: c }) => {
       <Select label="Align" value={s.align} options={[{ value: 'left', label: 'Left' }, { value: 'center', label: 'Centre' }, { value: 'right', label: 'Right' }]} onChange={(v) => patch({ align: v as any })} />
       <Slider label="Line height" value={s.lineSpacing} min={0.8} max={2} step={0.05} def={1.1} onChange={(v) => patch({ lineSpacing: v })} {...txn} />
       <Toggle label="UPPERCASE" on={s.uppercase} onChange={(v) => patch({ uppercase: v })} />
-      <Select label="Animation" value={tx.animation} options={[{ value: 'none', label: 'None' }, { value: 'fade', label: 'Fade' }, { value: 'pop', label: 'Pop' }, { value: 'slide-up', label: 'Slide up' }, { value: 'typewriter', label: 'Typewriter' }]} onChange={(v) => patch({ animation: v })} />
+      <Select label="Animation" value={tx.animation} options={TEXT_ANIMATIONS} onChange={(v) => patch({ animation: v })} />
     </Section>
+  )
+}
+
+/** Detach a video's sound onto its own track, or let a linked pair move separately. */
+function AudioLinkButtons({ clip: c }: { clip: Clip }) {
+  const project = useEditor((s) => s.project)!
+  const d = useEditor((s) => s.dispatch)
+  const canDetach = c.type === 'video' && !hasDetachedAudio(project, c)
+  const linked = isLinkedAV(project, c)
+  if (!canDetach && !linked) return null
+  return (
+    <div className="row" style={{ gap: 6 }}>
+      {canDetach && <button className="btn sm grow" onClick={() => d({ action: 'detach_audio', target: c.id, linked: false })}>Detach audio</button>}
+      {linked && <button className="btn sm grow" onClick={() => d({ action: 'unlink_audio', target: c.id })}>Unlink audio and video</button>}
+    </div>
   )
 }

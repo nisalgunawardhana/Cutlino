@@ -1,16 +1,20 @@
 import { Router } from 'express'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { delimiter, join, resolve } from 'node:path'
 import { nanoid } from 'nanoid'
 import { z } from 'zod'
 import { ProjectSchema, type Cutout, type Project } from '../../shared/types'
 import { clipEnd } from '../../shared/timeline'
-import { LIMITS, TMP_DIR, env } from '../config'
+import { LIMITS, ROOT, TMP_DIR, env } from '../config'
 import { getJob, submitJob } from '../jobs'
 import { ingestFile } from '../media'
-import { HttpError, media as mediaStore, mediaDir } from '../store'
+import { HttpError, media as mediaStore, mediaDir, projects } from '../store'
 import { PROVIDERS, transcribeProject } from '../ai/transcribe'
-import { runAssistant } from '../ai/assistant'
+import { SYSTEM, projectContext, projectFrames, runAssistant } from '../ai/assistant'
+import { agentLogin, agentLogo, agentStatus } from '../ai/agents'
+import { ensureSfxLibrary } from '../sfx'
+import { parseCommands } from '../../shared/commands'
+import { applyEdits } from '../../shared/applyEdits'
 import { geminiImage } from '../ai/gemini'
 import { mattingAvailable, removeBackground } from '../vision/bgremove'
 import { findCutout } from '../vision/cutcache'
@@ -236,8 +240,63 @@ ai.post('/background-image', wrap((req, res) => {
 // ───────── assistant ─────────
 ai.post('/assistant', wrap(async (req, res) => {
   limit(`as:${req.ip}`, 20)
-  const b = Body.extend({ message: z.string().min(1).max(2000), selection: z.array(z.string()).default([]), playhead: z.number().default(0), history: z.array(z.object({ role: z.enum(['user', 'assistant']), text: z.string().max(2000) })).max(20).default([]) }).parse(req.body)
-  res.json(await runAssistant(b))
+  const b = Body.extend({ message: z.string().min(1).max(2000), selection: z.array(z.string()).default([]), playhead: z.number().default(0), history: z.array(z.object({ role: z.enum(['user', 'assistant']), text: z.string().max(2000) })).max(20).default([]), provider: z.enum(['gemini', 'claude', 'codex']).default('gemini') }).parse(req.body)
+  // stop the model if the browser goes away
+  const gone = new AbortController()
+  res.on('close', () => { if (!res.writableEnded) gone.abort() })
+  res.json(await runAssistant(b, gone.signal))
 }))
 
-void pid
+// ───────── Claude / ChatGPT sign-in ─────────
+const AgentParam = z.enum(['claude', 'codex'])
+ai.get('/agents', wrap(async (_req, res) => res.json(await Promise.all(AgentParam.options.map(agentStatus)))))
+ai.get('/agents/:id/logo', wrap((req, res) => {
+  const file = agentLogo(AgentParam.parse(req.params.id))
+  if (!file) throw new HttpError(404, 'No logo on this computer')
+  res.sendFile(file, { dotfiles: 'allow', maxAge: '1h' }) // the path is inside a dot folder (~/.vscode)
+}))
+ai.post('/agents/:id/login', wrap(async (req, res) => {
+  // a JSON request cannot be sent here by another web site without this server's permission
+  if (!req.is('application/json')) throw new HttpError(415, 'Send JSON')
+  res.json(await agentLogin(AgentParam.parse(req.params.id)))
+}))
+
+// ───────── outside apps (MCP) ─────────
+/** What to paste into each app so it can start server/mcp.ts. */
+ai.get('/mcp-config', wrap((_req, res) => {
+  // prefer the `node` on PATH that points at this one: it survives upgrades (Homebrew moves the real folder each time)
+  const node = (process.env.PATH ?? '').split(delimiter).map((d) => join(d, process.platform === 'win32' ? 'node.exe' : 'node'))
+    .find((f) => { try { return realpathSync(f) === process.execPath } catch { return false } }) ?? process.execPath
+  const args = [resolve(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), resolve(ROOT, 'server', 'mcp.ts')]
+  const vars = { ...(process.env.PORT ? { PORT: process.env.PORT } : {}) }
+  const shell = [node, ...args].map((a) => `"${a}"`).join(' ')
+  res.json({
+    claudeDesktop: JSON.stringify({ mcpServers: { 'virello-studio': { command: node, args, ...(Object.keys(vars).length ? { env: vars } : {}) } } }, null, 2),
+    claudeDesktopFile: process.platform === 'win32' ? '%APPDATA%\\Claude\\claude_desktop_config.json' : '~/Library/Application Support/Claude/claude_desktop_config.json',
+    claudeCode: `claude mcp add virello-studio -- ${shell}`,
+    codex: `codex mcp add virello-studio -- ${shell}`,
+  })
+}))
+
+function saved(id: string) {
+  const p = projects.get(id)
+  if (!p) throw new HttpError(404, 'Project not found')
+  return p
+}
+ai.get('/guide', wrap((_req, res) => res.json({ guide: `${SYSTEM}\n\nFrom an outside app: send the commands with apply_edits (no {"message"} wrapper). Job actions cannot be run from outside; ask the user to run them in Virello Studio.` })))
+ai.get('/projects/:id/context', wrap(async (req, res) => res.json((await projectContext(saved(pid(req)))).state)))
+ai.get('/projects/:id/frames', wrap(async (req, res) => {
+  const p = saved(pid(req))
+  const { media } = await projectContext(p)
+  res.json((await projectFrames(p, media)).parts.map((f) => ({ mimeType: f.mimeType, data: f.data.toString('base64') })))
+}))
+ai.post('/projects/:id/commands', wrap(async (req, res) => {
+  const { commands: raw } = z.object({ commands: z.array(z.unknown()).min(1).max(40) }).parse(req.body)
+  const { commands, errors } = parseCommands(raw)
+  await ensureSfxLibrary().catch(() => []) // sound-effect commands need the built-in sounds
+  const all = Object.fromEntries(mediaStore.list().map((m) => [m.id, m]))
+  // read again and save without waiting in between, so an autosave cannot slip in and be overwritten
+  const out = applyEdits(saved(pid(req)), commands, all)
+  if (out.applied) projects.save(out.project) // no base revision: the version being replaced is always kept
+  res.json({ applied: out.applied, errors: [...errors, ...out.errors], needsTheEditor: out.needsEditor })
+}))

@@ -1,4 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import * as Ic from './icons'
 
 export const Slider: React.FC<{ label: string; value: number; min: number; max: number; step?: number; def?: number; onChange: (v: number) => void; onStart?: () => void; onEnd?: () => void; unit?: string; digits?: number; /** CSS background showing what the slider does */ track?: string }> = ({
   label, value, min, max, step = 0.01, def = 0, onChange, onStart, onEnd, unit, digits, track,
@@ -30,6 +32,62 @@ export const NumberInput: React.FC<{ value: number; onChange: (v: number) => voi
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const s = (step ?? 0.01) * (e.shiftKey ? 10 : 1); onChange(Math.min(max ?? Infinity, Math.max(min ?? -Infinity, value + (e.key === 'ArrowUp' ? s : -s)))) } }} step={step} />
   )
 }
+
+/** An ⓘ button that explains a control on hover or keyboard focus. The bubble is portalled so scrolling panels can't clip it. */
+export const InfoTip: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => {
+  const [at, setAt] = useState<React.CSSProperties | null>(null)
+  const id = useId()
+  const show = (e: { currentTarget: Element }) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const width = 232
+    const left = Math.max(8, Math.min(window.innerWidth - width - 8, r.left + r.width / 2 - width / 2))
+    setAt(r.top > window.innerHeight / 2 ? { left, width, bottom: window.innerHeight - r.top + 6 } : { left, width, top: r.bottom + 6 })
+  }
+  useEffect(() => {
+    if (!at) return
+    const hide = () => setAt(null)
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && hide()
+    window.addEventListener('scroll', hide, true); window.addEventListener('keydown', key)
+    return () => { window.removeEventListener('scroll', hide, true); window.removeEventListener('keydown', key) }
+  }, [at])
+  return (
+    <>
+      <button type="button" className="info-tip" aria-label={`About ${label}`} aria-describedby={at ? id : undefined} onPointerEnter={show} onPointerLeave={() => setAt(null)} onFocus={show} onBlur={() => setAt(null)} onClick={show}><Ic.Info size={14} /></button>
+      {at && createPortal(<div id={id} role="tooltip" className="tip-bubble" style={at}>{children}</div>, document.body)}
+    </>
+  )
+}
+
+/** A titled card for one tool: the explanation lives behind the ⓘ so the panel stays scannable. */
+export const ToolCard: React.FC<{ icon: React.ReactNode; title: string; info: React.ReactNode; badge?: React.ReactNode; children: React.ReactNode }> = ({ icon, title, info, badge, children }) => (
+  <section className="tool-card">
+    <header><span className="tool-icon">{icon}</span><h3>{title}</h3>{badge}<InfoTip label={title}>{info}</InfoTip></header>
+    {children}
+  </section>
+)
+
+/** A tool card folded to one row until it is wanted. It stays mounted, so its settings and results are kept. */
+export const FoldCard: React.FC<{ open: boolean; onToggle: () => void; icon: React.ReactNode; title: string; hint: string; info?: React.ReactNode; children: React.ReactNode }> = ({ open, onToggle, icon, title, hint, info, children }) => (
+  <section className={`tool-card fold ${open ? 'open' : ''}`}>
+    <header>
+      <button className="fold-head" aria-expanded={open} onClick={onToggle}>
+        <span className="tool-icon">{icon}</span>
+        <span className="fold-title"><b>{title}</b><small>{hint}</small></span>
+        <span className="fold-arrow">›</span>
+      </button>
+      {info && <InfoTip label={title}>{info}</InfoTip>}
+    </header>
+    <div className="col" style={{ gap: 8 }} hidden={!open}>{children}</div>
+  </section>
+)
+
+/** A tick box with one line saying what it does. `mixed` = on for some of the things it applies to. */
+export const Check: React.FC<{ label: string; hint: string; on: boolean; mixed?: boolean; onChange: (v: boolean) => void }> = ({ label, hint, on, mixed, onChange }) => (
+  <label className="check">
+    <input type="checkbox" checked={on} ref={(el) => { if (el) el.indeterminate = !on && !!mixed }} onChange={(e) => onChange(e.target.checked)} />
+    <span><b>{label}</b><small>{hint}</small></span>
+  </label>
+)
 
 export const Section: React.FC<{ title: string; actions?: React.ReactNode; children: React.ReactNode }> = ({ title, actions, children }) => (
   <div className="section"><h3><span>{title}</span>{actions}</h3><div className="col" style={{ gap: 6 }}>{children}</div></div>

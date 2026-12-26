@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyCommand, parseCommands } from '../shared/commands'
-import { LAYER_PRESETS } from '../shared/layers'
+import { LAYER_GROUPS, LAYER_PRESETS, layerSettings } from '../shared/layers'
 import { BackgroundSpecSchema, BlendModeSchema, CaptionStyleSchema, emptyProject, type MediaAsset } from '../shared/types'
 import { CAPTION_PRESETS } from '../shared/presets'
 import { projectDuration } from '../shared/timeline'
@@ -13,6 +13,17 @@ describe('colour / gradient layers', () => {
   it('every layer preset is valid', () => {
     expect(new Set(LAYER_PRESETS.map((p) => p.id)).size).toBe(LAYER_PRESETS.length)
     for (const p of LAYER_PRESETS) { expect(BackgroundSpecSchema.safeParse(p.spec).success, p.id).toBe(true); expect(BlendModeSchema.safeParse(p.blend).success, p.id).toBe(true) }
+  })
+  it('every preset appears in exactly one group of the panel', () => {
+    expect(LAYER_GROUPS.flatMap((g) => g.ids).sort()).toEqual(LAYER_PRESETS.map((p) => p.id).sort())
+  })
+  it('duplicating or re-using a look reproduces it, not the blank layer defaults', () => {
+    for (const preset of LAYER_PRESETS) {
+      const p = applyCommand(withVideo(), { action: 'add_layer', settings: layerSettings(preset) }, ctx)
+      const c = p.clips.find((x) => x.type === 'background')!
+      expect(c.background, preset.id).toMatchObject({ fromAlpha: 1, toAlpha: 1, stop: 1, ...preset.spec })
+      expect(c.blend).toBe(preset.blend)
+    }
   })
   it('add_layer spans the video by default, below the overlay track, with blend + strength', () => {
     const p = applyCommand(withVideo(), { action: 'add_layer', preset: 'sunset-wash' }, ctx)

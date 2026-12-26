@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { DATA_DIR, FONTS_DIR, PORT, ROOT, env } from './config'
 import { core, errorHandler } from './routes/core'
 import { ai } from './routes/ai'
+import { tools } from './routes/tools'
 import { audio, PREVIEW_DIR } from './routes/audio'
 import { exportsStore } from './store'
 
@@ -25,6 +26,7 @@ app.use((req, res, next) => {
 
 app.use('/api', core)
 app.use('/api/ai', ai)
+app.use('/api/tools', tools)
 app.use('/api/audio', audio)
 app.use('/files/media', express.static(resolve(DATA_DIR, 'media'), { acceptRanges: true, maxAge: '1h', index: false, dotfiles: 'deny' }))
 app.use('/files/previews', express.static(PREVIEW_DIR, { acceptRanges: true, index: false, dotfiles: 'deny' }))

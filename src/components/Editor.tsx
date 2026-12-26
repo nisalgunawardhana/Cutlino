@@ -11,11 +11,14 @@ import { ExportPanel } from './ExportPanel'
 import { ColorPanel } from './ColorPanel'
 import { CaptionsPanel } from './CaptionsPanel'
 import { AIPanel } from './AIPanel'
+import { ChatPanel } from './ChatPanel'
+import { useChat } from '../store/chat'
+import { useExternalEdits } from '../lib/externalEdits'
 import { ViralPanel } from './ViralPanel'
 import { LayersPanel } from './LayersPanel'
-import { TemplatesPanel } from './TemplatesPanel'
 import { Modal } from './ui'
 import { useAutoCutout } from '../lib/autoCutout'
+import { useAutoBackdrop } from '../lib/autoBackdrop'
 import { RenderPill, useRenderQueue } from './RenderQueue'
 import { api } from '../api'
 import { VersionHistory } from './VersionHistory'
@@ -29,7 +32,6 @@ const RAIL: { id: Workspace; label: string; icon: React.FC<{ size?: number }> }[
   { id: 'audio', label: 'Audio', icon: Ic.Music },
   { id: 'layers', label: 'Layers', icon: Ic.Layers },
   { id: 'viral', label: 'Viral', icon: Ic.Wand },
-  { id: 'templates', label: 'Templates', icon: Ic.Bookmark },
   { id: 'ai', label: 'AI Tools', icon: Ic.Sparkle },
   { id: 'export', label: 'Export', icon: Ic.Export },
 ]
@@ -44,6 +46,10 @@ export const Editor: React.FC<{ projectId: string }> = ({ projectId }) => {
   useShortcuts()
   useRenderQueue()
   useAutoCutout()
+  useAutoBackdrop()
+  useExternalEdits()
+  const chatOpen = useChat((s) => s.open)
+  useEffect(() => { useChat.getState().forProject(projectId) }, [projectId])
   const [help, setHelp] = useState(false)
 
   useEffect(() => { load(projectId); return () => useEditor.getState().unload() }, [projectId, load])
@@ -56,7 +62,7 @@ export const Editor: React.FC<{ projectId: string }> = ({ projectId }) => {
   return (
     <div className="app">
       <TopBar onHelp={() => setHelp(true)} />
-      <div className="editor">
+      <div className={`editor ${chatOpen ? 'chat-open' : ''}`}>
         <nav className="rail">
           {RAIL.map((r) => (
             <button key={r.id} className={workspace === r.id ? 'active' : ''} onClick={() => useEditor.getState().setWorkspace(r.id)} title={r.label}>
@@ -67,7 +73,7 @@ export const Editor: React.FC<{ projectId: string }> = ({ projectId }) => {
         <aside className="side">{renderWorkspace(workspace)}</aside>
         <section className="center"><Preview /></section>
         <section className="timeline-wrap"><Timeline /></section>
-        <aside className="inspector"><Inspector /></aside>
+        <aside className="inspector">{chatOpen ? <ChatPanel /> : <Inspector />}</aside>
       </div>
       {help && <Modal title="Keyboard shortcuts" onClose={() => setHelp(false)}>
         <div className="shortcuts-grid">{SHORTCUTS.map(([k, d]) => <React.Fragment key={k}><span className="muted">{d}</span><span className="kbd">{k}</span></React.Fragment>)}</div>
@@ -85,7 +91,6 @@ function renderWorkspace(w: Workspace) {
     case 'audio': return <AudioPanel />
     case 'layers': return <LayersPanel />
     case 'viral': return <ViralPanel />
-    case 'templates': return <TemplatesPanel />
     case 'ai': return <AIPanel />
     case 'export': return <ExportPanel />
   }
@@ -102,6 +107,7 @@ const TopBar: React.FC<{ onHelp: () => void }> = ({ onHelp }) => {
   const commit = () => { setEditing(false); const n = name.trim(); if (n && n !== project.name) useEditor.getState().mutate((p) => ({ ...p, name: n })) }
   const conflict = useEditor((s) => s.conflict)
   const [history, setHistory] = useState(false)
+  const chatOpen = useChat((s) => s.open)
   const keepMine = () => { api.overwriteNext(project.id); useEditor.setState({ conflict: false, saveState: 'dirty', project: { ...project } }) }
   return (
     <header className="topbar">
@@ -125,6 +131,7 @@ const TopBar: React.FC<{ onHelp: () => void }> = ({ onHelp }) => {
       <button className="btn ghost icon" disabled={!canRedo} title="Redo (⇧⌘Z)" onClick={() => useEditor.getState().redo()}><Ic.Redo size={16} /></button>
       <button className="btn ghost icon" title="Keyboard shortcuts" onClick={onHelp}><Ic.Keyboard size={16} /></button>
       <button className="btn ghost sm" title="Earlier versions of this project" onClick={() => setHistory(true)}>History</button>
+      <button className={`btn ${chatOpen ? 'primary' : ''}`} title="AI chat" aria-pressed={chatOpen} onClick={() => useChat.getState().setOpen(!chatOpen)}><Ic.Sparkle size={15} />AI chat</button>
       <RenderPill />
       <button className="btn primary" onClick={() => useEditor.getState().setWorkspace('export')}><Ic.Export size={15} />Export</button>
     </header>

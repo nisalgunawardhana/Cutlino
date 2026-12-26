@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { AssistantResponseSchema, dryRun, isJobCommand, parseCommands, type Command } from '../../shared/commands'
-import { COLOR_PRESETS, CAPTION_PRESETS, LIGHTING_PRESETS } from '../../shared/presets'
+import { COLOR_PRESETS, CAPTION_PRESETS, LIGHTING_PRESETS, FONT_FAMILIES } from '../../shared/presets'
 import { HOOK_TEMPLATES, STYLE_PACKS } from '../../shared/hooks'
 import { LAYER_PRESETS } from '../../shared/layers'
 import { PLATFORMS } from '../../shared/formats'
@@ -10,8 +10,9 @@ import { FFMPEG } from '../ffmpeg'
 import { media as mediaStore } from '../store'
 import { ensureSfxLibrary } from '../sfx'
 import { geminiJSON, type InlinePart } from './gemini'
+import { agentJSON, type AgentId } from './agents'
 
-const SYSTEM = `You are the editing copilot inside Virello Studio, a professional video editor.
+export const SYSTEM = `You are the editing copilot inside Virello Studio, a professional video editor.
 You do NOT write code and you never execute anything. You translate the user's request into a short list of structured editing COMMANDS that the application validates and applies, and a brief friendly explanation.
 
 Rules
@@ -29,13 +30,21 @@ Pure actions (applied instantly)
  reset_color {target}
  set_transform {target, settings:{x,y -1..1, scale 0.05..10, rotation deg, flipH, flipV, opacity 0..1, fit "contain"|"cover"|"fill", crop:{l,t,r,b 0..0.95}}}
  set_speed {target, speed 0.25..4}
- set_audio {target, settings:{volume 0..4, muted, fadeIn, fadeOut, denoise, enhanceVoice, voiceClean 0..1 (RNNoise AI noise reduction), leveler (evens out volume), role "voice"|"music"|"sfx"|"other", duck}}
+ set_audio {target, settings:{volume 0..4, muted, fadeIn, fadeOut, denoise, enhanceVoice, voiceClean 0..1 (RNNoise AI noise reduction), leveler (evens out volume), deHum (mains hum), lowCut (wind/rumble), gate (quiet the gaps), deClick (clicks/pops), deEss (sharp S), role "voice"|"music"|"sfx"|"other", duck}}
  split {target, at}            trim {target, start?, end?}          move {target:string, start, trackId?}
  delete {target, ripple?}       duplicate {target:string}            detach_audio {target:string}
- add_text {content, start, duration, style?:{font,size,weight,color,outlineColor,outlineWidth,box,boxColor,boxOpacity,uppercase}, x?, y?, animation?}  (y is -0.5 top .. 0.5 bottom; fonts: Inter, Montserrat, Poppins, Anton, Bangers, Bebas Neue, Archivo Black, Luckiest Guy, Bowlby One, Permanent Marker, Pacifico, Noto Sans Sinhala, AF Sigiri)
+ add_text {content, start, duration, style?:{font,size,weight,color,outlineColor,outlineWidth,box,boxColor,boxOpacity,uppercase}, x?, y?, animation?:"none"|"fade"|"pop"|"zoom-out"|"blur-in"|"slide-up"|"slide-down"|"slide-left"|"slide-right"|"typewriter"}  (y is -0.5 top .. 0.5 bottom; fonts: ${FONT_FAMILIES.map((f) => f.family + (f.sinhala ? ' [Sinhala]' : '')).join(', ')})
  add_background {start, duration, background:{kind:"solid",color}|{kind:"gradient",from,to,angle}}
  add_media_clip {mediaId, track?:"video"|"audio", start?, role?, volume?}   (mediaId must come from the media list)
- add_transition {target, type:"fade"|"slide-left"|"slide-right"|"slide-up"|"slide-down"|"zoom", duration, edge:"in"|"out"}
+ add_transition {target, type:"fade"|"slide-left"|"slide-right"|"slide-up"|"slide-down"|"zoom"|"dissolve" (cross-dissolve, edge "in" only), duration, edge:"in"|"out"}
+ set_backdrop {target, settings:{blur 0..1, brightness -1..1, saturation -1..1, color?, mediaId?}}  (blur or change the background; only for clips whose background is already removed, otherwise remove_background first)
+ set_keyframe {target: one clip id, prop:"x"|"y"|"scale"|"opacity"|"volume", at: timeline seconds, value}
+ speed_ramp {target: one clip id, preset:"ramp-up"|"ramp-down"|"hero"|"bullet"}
+ set_chroma {target, chroma:{color:"green"|"blue"|"red",similarity:0.15,softness:0.15,spill:true}}
+ add_adjustment {start, duration, blur?}
+ add_hero_title {text (1-4 words), style:"stack"|"mega"|"glow"|"outline"|"sinhala", start?, duration?, behind:"person"|"object"|"none"}  (huge title, behind the speaker's head by default)
+ add_screen_glow {start?, duration?}  (moving colour light round the screen)
+ presenter_layout {target: the camera clip above a screen recording}
  set_format {platform?: one of PLATFORM ids, width?, height?, fps?}
  cut_ranges {ranges:[{start,end}], ripple?}   keep_ranges {ranges:[{start,end}]}
  set_caption_style {preset?: one of CAPTION_PRESETS ids, settings?:{font,size,weight,color,highlightColor,keywordColor,keywordScale 1..1.6,outlineColor,outlineWidth,box,boxColor,boxOpacity,boxRadius,boxPadding,positionY,maxWordsPerLine,animation,showEmoji,emojiScale,behind:{outline,color} (captions behind the speaker)}}  (needs existing captions; boxes have rounded corners)
@@ -91,10 +100,12 @@ async function frameJpeg(file: string, t: number): Promise<Buffer | null> {
 export interface AssistantInput {
   message: string; project: Project; selection: string[]; playhead: number
   history: { role: 'user' | 'assistant'; text: string }[]
+  /** who answers: the built-in Gemini assistant, or the Claude / ChatGPT account signed in on this computer */
+  provider?: 'gemini' | AgentId
 }
 
-export async function runAssistant(inp: AssistantInput, signal?: AbortSignal): Promise<{ message: string; commands: Command[]; rejected: string[] }> {
-  const p = inp.project
+/** What a model needs to know about a project: its state as data, and the media it refers to. */
+export async function projectContext(p: Project, selection: string[] = [], playhead = 0) {
   const media: Record<string, MediaAsset> = {}
   for (const id of p.mediaIds) { const m = mediaStore.get(id); if (m) media[id] = m }
   for (const c of p.clips) if (c.mediaId && !media[c.mediaId]) { const m = mediaStore.get(c.mediaId); if (m) media[c.mediaId] = m }
@@ -113,11 +124,15 @@ export async function runAssistant(inp: AssistantInput, signal?: AbortSignal): P
     captions: p.captions ? { language: p.captions.language, cueCount: p.captions.cues.length, style: p.captions.style.preset } : null,
     transcript: p.captions ? p.captions.cues.slice(0, 400).map((q) => `${q.id} [${q.start.toFixed(1)}-${q.end.toFixed(1)}] ${q.text}`) : undefined,
     libraryAudioImages: library.map((m) => ({ id: m.id, name: m.name, kind: m.kind, duration: +m.duration.toFixed(1) })),
-    selection: inp.selection, playhead: +inp.playhead.toFixed(2),
+    selection, playhead: +playhead.toFixed(2),
     ids: { COLOR_PRESETS: COLOR_PRESETS.map((x) => x.id), LIGHTING_PRESETS: LIGHTING_PRESETS.map((x) => x.id), CAPTION_PRESETS: CAPTION_PRESETS.map((x) => x.id), PLATFORMS: PLATFORMS.map((x) => x.id), HOOK_TEMPLATES: HOOK_TEMPLATES.map((x) => x.id), STYLE_PACKS: STYLE_PACKS.map((x) => x.id), LAYER_PRESETS: LAYER_PRESETS.map((x) => x.id) },
   }
 
-  // a few small frames so the model can actually see the footage
+  return { state, media, library, sfxMedia }
+}
+
+/** A few small frames so the model can actually see the footage. */
+export async function projectFrames(p: Project, media: Record<string, MediaAsset>) {
   const parts: InlinePart[] = []
   const vids = p.clips.filter((c) => c.type === 'video' && c.mediaId).slice(0, 4)
   for (const c of vids) {
@@ -130,10 +145,21 @@ export async function runAssistant(inp: AssistantInput, signal?: AbortSignal): P
     }
   }
 
-  const convo = inp.history.slice(-8).map((h) => `${h.role === 'user' ? 'User' : 'Assistant'}: ${h.text}`).join('\n')
-  const prompt = `PROJECT STATE (JSON):\n${JSON.stringify(state)}\n\n${parts.length ? `The attached images are sample frames from the video clips in order (clip ids: ${vids.map((c) => c.id).join(', ')}, two frames each).\n\n` : ''}${convo ? `CONVERSATION SO FAR:\n${convo}\n\n` : ''}USER REQUEST: ${inp.message}`
+  return { parts, clipIds: vids.map((c) => c.id) }
+}
 
-  const raw = await geminiJSON<unknown>({ system: SYSTEM, prompt, parts, temperature: 0.2, signal })
+export async function runAssistant(inp: AssistantInput, signal?: AbortSignal): Promise<{ message: string; commands: Command[]; rejected: string[] }> {
+  const p = inp.project
+  const { state, media, library, sfxMedia } = await projectContext(p, inp.selection, inp.playhead)
+  const { parts, clipIds } = await projectFrames(p, media)
+
+  const convo = inp.history.slice(-8).map((h) => `${h.role === 'user' ? 'User' : 'Assistant'}: ${h.text}`).join('\n')
+  const prompt = `PROJECT STATE (JSON):\n${JSON.stringify(state)}\n\n${parts.length ? `The attached images are sample frames from the video clips in order (clip ids: ${clipIds.join(', ')}, two frames each).\n\n` : ''}${convo ? `CONVERSATION SO FAR:\n${convo}\n\n` : ''}USER REQUEST: ${inp.message}`
+
+  const provider = inp.provider ?? 'gemini'
+  const raw = provider === 'gemini'
+    ? await geminiJSON<unknown>({ system: SYSTEM, prompt, parts, temperature: 0.2, signal })
+    : await agentJSON(provider, { system: SYSTEM, prompt, parts, signal })
   const parsed = AssistantResponseSchema.safeParse(raw)
   if (!parsed.success) return { message: 'The assistant returned an unexpected response. Please rephrase and try again.', commands: [], rejected: [] }
   const { commands, errors } = parseCommands(parsed.data.commands)

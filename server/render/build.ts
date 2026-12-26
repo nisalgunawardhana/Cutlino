@@ -10,7 +10,7 @@
 import { copyFileSync, existsSync, writeFileSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
 import { applyCommand } from '../../shared/commands'
-import { paintFrame } from '../../shared/frame'
+import { paintFrame, roundedAlpha } from '../../shared/frame'
 import { gradeToFfmpeg } from '../../shared/grade'
 import { clipEnd, projectDuration, reframeAt } from '../../shared/timeline'
 import type { Clip, ExportOptions, MediaAsset, Project } from '../../shared/types'
@@ -24,6 +24,8 @@ import { emojiFileName } from '../../shared/emoji'
 import { DATA_DIR, ROOT } from '../config'
 import { threads } from '../system'
 import { sliceClip, type Window } from './segments'
+import { chromaFilters, grayInput, hasColorWork, hslFilter, keyExpr, lerpExpr, maskPixels, opacityCommands } from './effects'
+import { applyDissolves, hasHsl } from '../../shared/effects'
 import { hardwareVideoArgs, type HardwareKind } from './encoders'
 
 export interface RenderPlan {
@@ -88,24 +90,16 @@ const atempoChain = (speed: number): string[] => {
   return out
 }
 
-/** piecewise-linear ffmpeg expression over `t` (clip-local, post-speed seconds) */
-function lerpExpr(points: { t: number; v: number }[]): string {
-  if (points.length === 1) return n(points[0].v, 5)
-  let expr = n(points[points.length - 1].v, 5)
-  for (let i = points.length - 2; i >= 0; i--) {
-    const a = points[i], b = points[i + 1]
-    const dt = Math.max(1e-3, b.t - a.t)
-    expr = `if(lt(t,${n(b.t, 3)}),${n(a.v, 5)}+(${n(b.v - a.v, 5)})*(t-${n(a.t, 3)})/${n(dt, 3)},${expr})`
-  }
-  return `if(lt(t,${n(points[0].t, 3)}),${n(points[0].v, 5)},${expr})`
-}
-
 /** The project as it will really be rendered (an export range is applied as keep_ranges). */
 export function effectiveProject(project0: Project, opts: ExportOptions): Project {
   return opts.range && opts.range.end > opts.range.start ? applyCommand(project0, { action: 'keep_ranges', ranges: [opts.range] }) : project0
 }
 
 export interface PlanFlags {
+  /** libass measurements for the extra caption tracks, in order */
+  extraMeasures?: (CaptionMeasure | undefined)[]
+  /** one picture only (for scopes) */
+  still?: boolean
   audioOnly?: boolean
   /** pictures only, without an audio track */
   videoOnly?: boolean
@@ -124,7 +118,9 @@ function inputPath(jobDir: string, m: MediaAsset): string {
 }
 
 export function planRender(project0: Project, opts: ExportOptions, jobDir: string, getMedia: (id: string) => MediaAsset | null, measure?: CaptionMeasure, flags: PlanFlags = {}): RenderPlan {
-  const project = effectiveProject(project0, opts)
+  const source = effectiveProject(project0, opts)
+  // cross-dissolves lengthen the outgoing clip, for picture and sound alike
+  const project = { ...source, clips: applyDissolves(source.clips) }
   const W = even(opts.width), H = even(opts.height), F = opts.fps
   const win = flags.window
   const T0 = win?.from ?? 0
@@ -140,19 +136,95 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
 
   const trackOrder = new Map(project.tracks.map((t, i) => [t.id, i]))
   const visual = audioOnly ? [] : project.clips
-    .filter((c) => c.type === 'video' || c.type === 'image' || c.type === 'background')
+    .filter((c) => c.type === 'video' || c.type === 'image' || c.type === 'background' || c.type === 'adjustment')
     .filter((c) => !project.tracks.find((t) => t.id === c.trackId)?.hidden)
     .sort((a, b) => (trackOrder.get(a.trackId)! - trackOrder.get(b.trackId)!) || a.start - b.start)
 
   const inputCache = new Map<string, number>() // reuse -i for audio+video of same clip
   let lutN = 0
 
-  const layers = behindLayers(project, visual)
+  // the person cut-outs are pictures too: an audio-only pass must not draw them
+  const layers = audioOnly ? { under: [], behind: [], subjects: [], over: [] } : behindLayers(project, visual)
   let drawn = 0
-  const drawClip = (full: Clip, subject?: Subject) => {
+  /** turns a painted frame's colours over time, in step with the preview across split passes */
+  const spin = (deg: number, c: Clip) => (deg ? `,hue=h='(t+${n((flags.window?.from ?? 0) + c.start, 4)})*${deg}'` : '')
+  /** the screen-glow frame of an adjustment layer, laid over the whole picture */
+  const glowOver = (c: Clip, ci: number, on: string) => {
+    const { geo, rgba } = paintFrame(c.frame!, W, H)
+    writeFileSync(resolve(jobDir, `glow${ci}.rgba`), rgba)
+    const gi = addInput(['-stream_loop', '-1', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-framerate', String(F), '-t', n(D, 3), '-i', `glow${ci}.rgba`])
+    lines.push(`[${gi}:v]setpts=PTS-STARTPTS,format=yuva420p${spin(geo.spin, { ...c, start: 0 })}[j${ci}_g]`)
+    lines.push(`[${baseLabel}][j${ci}_g]overlay=format=auto:eof_action=pass${on},format=yuv420p[glow${ci}]`)
+    baseLabel = `glow${ci}`
+  }
+  /** an adjustment layer filters everything drawn so far, over its whole frame or one (moving) area */
+  const adjust = (c: Clip, ci: number) => {
+    const L = `j${ci}`
+    const s0 = c.start, s1 = clipEnd(c)
+    const on = `:enable='between(t,${n(s0, 3)},${n(s1, 3)})'`
+    const sc = Math.min(W, H) / 1080
+    const fx: string[] = []
+    const hsl = hslFilter(c, jobDir, `hsl${ci}.cube`)
+    if (hsl) fx.push(hsl)
+    fx.push(...gradeToFfmpeg(c.grade))
+    if (c.grade.lut) {
+      const lut = getMedia(c.grade.lut.mediaId)
+      if (lut) { const name = `lut${lutN++}.cube`; copyFileSync(mediaStore.originalPath(lut), resolve(jobDir, name)); fx.push(`lut3d=file=${name}:interp=tetrahedral`) }
+    }
+    if (c.blur > 0) fx.push(`gblur=sigma=${n(c.blur * 40 * sc, 1)}`)
+    const r = c.region
+    const cell = r && r.pixelate > 0 ? Math.max(2, Math.round(r.pixelate * 80 * sc)) : 0
+    if (cell) fx.push(`scale=${Math.max(2, Math.round(W / cell))}:${Math.max(2, Math.round(H / cell))}:flags=area,scale=${W}:${H}:flags=neighbor`)
+    if (!fx.length) return c.frame ? glowOver(c, ci, on) : undefined
+    const next = `adj${ci}`
+    const chain = fx.map((f) => (f.startsWith('scale=') ? f : f + on)).join(',')
+    lines.push(`[${baseLabel}]split[${L}_a][${L}_b]`)
+    lines.push(`[${L}_b]${chain}[${L}_c]`)
+    if (!r) lines.push(`[${L}_a][${L}_c]overlay=format=auto${on},format=yuv420p[${next}]`)
+    else {
+      // the area's mask is painted once on a canvas twice the frame size; a moving crop window then places it
+      const rw = even(r.w * W), rh = even(r.h * H)
+      const big = new Uint8ClampedArray(4 * W * H)
+      const patch = maskPixels({ shape: r.shape, x: 0.5, y: 0.5, w: r.shape === 'ellipse' ? 1 : 1 - 2 * r.feather * Math.min(rw, rh) / rw, h: r.shape === 'ellipse' ? 1 : 1 - 2 * r.feather * Math.min(rw, rh) / rh, feather: r.feather, invert: false }, rw, rh)
+      for (let y = 0; y < rh; y++) big.set(patch.subarray(y * rw, (y + 1) * rw), (H - rh / 2 + y) * 2 * W + (W - rw / 2))
+      const mi = addInput(grayInput(jobDir, `region${ci}.gray`, big, 2 * W, 2 * H, F, D))
+      const at = (k: 'cx' | 'cy', size: number) => lerpExpr(r.path.map((p) => ({ t: p.t + s0, v: size * (1 - Math.max(0, Math.min(1, p[k]))) })))
+      lines.push(`[${mi}:v]setpts=PTS-STARTPTS,crop=${W}:${H}:x='${at('cx', W)}':y='${at('cy', H)}',format=gray[${L}_m]`)
+      lines.push(`[${L}_c]format=yuv420p[${L}_c2];[${L}_c2][${L}_m]alphamerge[${L}_d]`)
+      lines.push(`[${L}_a][${L}_d]overlay=format=auto:eof_action=pass${on},format=yuv420p[${next}]`)
+    }
+    baseLabel = next
+    if (c.frame) glowOver(c, ci, on)
+  }
+
+  /** the original picture (blurred / recoloured), a colour or another file, with the cut-out person back on top */
+  const behindPerson = (c: Clip, ch: Chain, L: string, matte: string, srcW: number, srcH: number) => {
+    const b = c.backdrop!
+    ch.raw(`{in}split[${L}_bg0][${L}_fg0];[${L}_fg0]format=yuva420p[${L}_fg1];[${L}_fg1][${matte}]alphamerge[${L}_fg];[${L}_bg0]null{out}`)
+    const other = b.mediaId ? getMedia(b.mediaId) : null
+    if (other) {
+      const oi = addInput(other.kind === 'image' ? ['-loop', '1', '-framerate', String(F), '-t', n(c.duration, 3), '-i', inputPath(jobDir, other)] : ['-stream_loop', '-1', '-t', n(c.duration, 3), '-i', inputPath(jobDir, other)])
+      ch.raw(`[${oi}:v]setpts=PTS-STARTPTS,fps=${F},scale=${srcW}:${srcH}:force_original_aspect_ratio=increase,crop=${srcW}:${srcH}[${L}_ob];{in}[${L}_ob]overlay=shortest=0:eof_action=repeat,format=yuv420p{out}`)
+    }
+    ch.f('format=gbrp')
+    if (b.color) ch.f(`drawbox=c=${hexColor(b.color)}:t=fill`)
+    // blur is given in frame pixels, so it is converted to source pixels through the size the picture is shown at
+    const shown = c.reframe ? Math.max(W / srcW, H / srcH) * c.reframe.zoom : c.transform.fit === 'cover' ? Math.max(W / srcW, H / srcH) * c.transform.scale : Math.min(W / srcW, H / srcH) * c.transform.scale
+    if (b.blur > 0 && !b.color) ch.f(`gblur=sigma=${n((b.blur * 40 * (Math.min(W, H) / 1080)) / Math.max(0.05, shown), 2)}`)
+    if (b.brightness) ch.f(`lutrgb=r='clip(val*${n(1 + b.brightness)},0,255)':g='clip(val*${n(1 + b.brightness)},0,255)':b='clip(val*${n(1 + b.brightness)},0,255)'`)
+    if (b.saturation) {
+      const s = 1 + b.saturation
+      const m = [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s, 0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s, 0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s]
+      ch.f(`colorchannelmixer=${['rr', 'rg', 'rb', 'gr', 'gg', 'gb', 'br', 'bg', 'bb'].map((k, i) => `${k}=${n(Math.max(-2, Math.min(2, m[i])))}`).join(':')}`)
+    }
+    ch.raw(`{in}[${L}_fg]overlay=format=auto:eof_action=repeat,format=yuv420p{out}`)
+  }
+
+  const drawClip = (full: Clip & { holdTail?: number }, subject?: Subject) => {
     const c = win ? sliceClip(full, win, F) : full
     if (!c) return
     const ci = drawn++
+    if (c.type === 'adjustment') return adjust(c, ci)
     const m = c.mediaId ? getMedia(c.mediaId) : null
     if (c.type !== 'background' && !m) return
     const span = c.duration * c.speed
@@ -196,14 +268,17 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
       srcW = m!.width; srcH = m!.height
       ch.cur = `${idx}:v:0`
       ch.f(`setpts=(PTS-STARTPTS)/${n(c.speed, 5)}`).f(`fps=${F}`)
+      // a dissolve may run past the end of the footage: hold the last frame
+      if (full.holdTail) ch.f(`tpad=stop_mode=clone:stop_duration=${n(full.holdTail, 3)}`).f(`trim=duration=${n(c.duration, 4)}`)
       // background removal matte
       if (c.cutout) {
         const matte = getMedia(c.cutout.matteMediaId)
         if (matte) {
           const mi = addInput(['-ss', n(Math.max(0, c.in - c.cutout.from), 4), '-t', n(span, 4), '-i', inputPath(jobDir, matte)])
           const ml = `m${ci}`
-          lines.push(`[${mi}:v:0]setpts=(PTS-STARTPTS)/${n(c.speed, 5)},fps=${F},scale=${srcW}:${srcH}:flags=bicubic,format=gray[${ml}]`)
-          ch.raw(`{in}[${ml}]alphamerge{out}`)
+          lines.push(`[${mi}:v:0]setpts=(PTS-STARTPTS)/${n(c.speed, 5)},fps=${F},scale=${srcW}:${srcH}:flags=bicubic,format=gray${full.holdTail ? `,tpad=stop_mode=clone:stop_duration=${n(full.holdTail, 3)}` : ''}[${ml}]`)
+          if (c.backdrop) behindPerson(c, ch, L, ml, srcW, srcH)
+          else ch.raw(`{in}[${ml}]alphamerge{out}`)
         }
       }
     }
@@ -218,7 +293,9 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
     // ── fit / reframe ──
     const tr = c.transform
     let boxW = W, boxH = H
-    if (c.type !== 'background' || c.blur > 0) {
+    const scaleKeys = c.keys?.scale
+    const baseScale = scaleKeys ? Math.max(0.05, ...scaleKeys.map((k) => k.v)) : tr.scale
+    if (c.type !== 'background' || c.blur > 0 || scaleKeys) {
       if (c.reframe && c.type === 'video') {
         const k = Math.max(W / srcW, H / srcH) * c.reframe.zoom
         const cw = even(srcW * k), chh = even(srcH * k)
@@ -233,10 +310,16 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
         let kx: number, ky: number
         if (tr.fit === 'fill') { kx = W / srcW; ky = H / srcH }
         else { const k = tr.fit === 'cover' ? Math.max(W / srcW, H / srcH) : Math.min(W / srcW, H / srcH); kx = ky = k }
-        boxW = even(srcW * kx * tr.scale * (c.blur > 0 ? 1.06 : 1)); boxH = even(srcH * ky * tr.scale * (c.blur > 0 ? 1.06 : 1))
+        boxW = even(srcW * kx * baseScale * (c.blur > 0 ? 1.06 : 1)); boxH = even(srcH * ky * baseScale * (c.blur > 0 ? 1.06 : 1))
         // text-free clips: scale to display size
         ch.f(`scale=${boxW}:${boxH}:flags=bicubic`)
       }
+    }
+
+    // ── mask (painted at the picture's displayed size, so it flips and turns with it) ──
+    if (c.mask) {
+      const mi = addInput(grayInput(jobDir, `mask${ci}.gray`, maskPixels(c.mask, boxW, boxH), boxW, boxH, F, c.duration))
+      ch.f('format=yuva420p').raw(`{in}split[${L}_p1][${L}_p2];[${L}_p2]alphaextract[${L}_p3];[${mi}:v]setpts=PTS-STARTPTS,format=gray[${L}_p4];[${L}_p3][${L}_p4]blend=all_mode=multiply[${L}_p5];[${L}_p1][${L}_p5]alphamerge{out}`)
     }
 
     // ── flip / rotate ──
@@ -251,10 +334,17 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
     const frame = (c.type === 'video' || c.type === 'image') && !c.reframe ? c.frame : null
     if (!frame) rotate()
 
-    // the grade filters do not keep transparency, so the person's matte is set aside and put back afterwards
-    if (subject) {
+    if (c.chroma) ch.raw(chromaFilters(c.chroma, L))
+
+    // the colour filters do not all keep transparency, so it is set aside and put back afterwards
+    const seeThrough = !!c.chroma || !!c.mask || (!!c.cutout && !c.backdrop) || !!m?.meta?.alpha
+    const keep = !!subject || (seeThrough && (hasColorWork(c) || hasHsl(c.grade)))
+    if (keep) {
       ch.f('format=yuva420p').raw(`{in}split[${L}_k1][${L}_k2];[${L}_k2]alphaextract[${L}_key];[${L}_k1]format=yuv420p{out}`)
     }
+
+    const hsl = hslFilter(c, jobDir, `hsl${ci}.cube`)
+    if (hsl) ch.f(hsl)
 
     // ── grade ──
     for (const g of gradeToFfmpeg(c.grade)) ch.f(g)
@@ -273,8 +363,8 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
     }
     if (c.blur > 0) ch.f(`gblur=sigma=${n(c.blur * 40 * (Math.min(W, H) / 1080), 1)}`)
 
+    if (keep) ch.raw(`{in}[${L}_key]alphamerge,format=yuva420p{out}`)
     if (subject) {
-      ch.raw(`{in}[${L}_key]alphamerge,format=yuva420p{out}`)
       const r = Math.round(subject.outline * (Math.min(W, H) / 1080))
       // sticker edge: grow the matte (hard edge → blur → re-threshold), paint it, put the person on top
       if (r > 0) {
@@ -291,18 +381,28 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
       const { geo, rgba } = paintFrame(frame, boxW, boxH)
       writeFileSync(resolve(jobDir, `frame${ci}.rgba`), rgba)
       const fi = addInput(['-stream_loop', '-1', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${geo.width}x${geo.height}`, '-framerate', String(F), '-t', n(c.duration, 3), '-i', `frame${ci}.rgba`])
-      ch.raw(`[${fi}:v]setpts=PTS-STARTPTS[${L}_fr];[${L}_fr]{in}overlay=x=${geo.left}:y=${geo.top}:format=auto,format=rgba{out}`)
+      if (geo.inner) {
+        const ri = addInput(grayInput(jobDir, `round${ci}.gray`, roundedAlpha(boxW, boxH, geo.inner), boxW, boxH, F, c.duration))
+        ch.f('format=yuva420p').raw(`{in}split[${L}_r1][${L}_r2];[${L}_r2]alphaextract[${L}_r3];[${ri}:v]setpts=PTS-STARTPTS,format=gray[${L}_r4];[${L}_r3][${L}_r4]blend=all_mode=multiply[${L}_r5];[${L}_r1][${L}_r5]alphamerge{out}`)
+      }
+      const paint = `[${fi}:v]setpts=PTS-STARTPTS${geo.spin ? `,format=yuva420p${spin(geo.spin, c)}` : ''}[${L}_fr]`
+      ch.raw(geo.over ? `${paint};{in}[${L}_fr]overlay=x=0:y=0:format=auto,format=rgba{out}` : `${paint};[${L}_fr]{in}overlay=x=${geo.left}:y=${geo.top}:format=auto,format=rgba{out}`)
       frameShift = (geo.bottom - geo.top) / 2
       rotate()
     }
 
     // ── alpha: opacity + transitions ──
     ch.f('format=yuva420p')
-    if (tr.opacity < 0.999) ch.f(`colorchannelmixer=aa=${n(tr.opacity, 3)}`)
+    if (c.keys?.opacity) ch.f(opacityCommands(c.keys.opacity, `op${ci}`, c.duration, F, jobDir, `op${ci}.cmd`))
+    else if (tr.opacity < 0.999) ch.f(`colorchannelmixer=aa=${n(tr.opacity, 3)}`)
     const tin = c.transitionIn, tout = c.transitionOut
-    if (tin && (tin.type === 'fade' || tin.type === 'zoom')) ch.f(`fade=t=in:st=0:d=${n(tin.duration, 3)}:alpha=1`)
-    if (tout && (tout.type === 'fade' || tout.type === 'zoom')) ch.f(`fade=t=out:st=${n(Math.max(0, c.duration - tout.duration), 3)}:d=${n(tout.duration, 3)}:alpha=1`)
+    if (tin && (tin.type === 'fade' || tin.type === 'zoom' || tin.type === 'dissolve')) ch.f(`fade=t=in:st=0:d=${n(tin.duration, 3)}:alpha=1`)
+    if (tout && (tout.type === 'fade' || tout.type === 'zoom' || tout.type === 'dissolve')) ch.f(`fade=t=out:st=${n(Math.max(0, c.duration - tout.duration), 3)}:d=${n(tout.duration, 3)}:alpha=1`)
     const blendMode = c.type === 'background' && c.blend && c.blend !== 'normal' ? c.blend : null
+    if (scaleKeys) {
+      const k = keyExpr(scaleKeys, 0, (v) => v / baseScale)
+      ch.f(`scale=w='max(2,trunc(iw*(${k})/2)*2)':h='max(2,trunc(ih*(${k})/2)*2)':eval=frame:flags=bicubic`)
+    }
     // shift onto the timeline (blend layers are padded to full length instead, see below)
     if (!blendMode) ch.f(`setpts=PTS+${n(c.start, 4)}/TB`)
 
@@ -310,7 +410,8 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
     // the frame is uneven (title bar), so shift it to keep the picture itself where the clip is
     const turn = (tr.rotation * Math.PI) / 180
     const px = tr.x * W - Math.sin(turn) * frameShift, py = tr.y * H + Math.cos(turn) * frameShift
-    let xe = `(W-w)/2+(${n(px, 2)})`, ye = `(H-h)/2+(${n(py, 2)})`
+    const shift = (keys: typeof scaleKeys, fixed: number, size: number, extra: number) => (keys ? `${keyExpr(keys, c.start, (v) => v * size + extra)}` : n(fixed, 2))
+    let xe = `(W-w)/2+(${shift(c.keys?.x, px, W, px - tr.x * W)})`, ye = `(H-h)/2+(${shift(c.keys?.y, py, H, py - tr.y * H)})`
     const s0 = c.start, s1 = clipEnd(c)
     const slide = (tt: typeof tin, edge: 'in' | 'out') => {
       if (!tt || !tt.type.startsWith('slide')) return ['', '']
@@ -342,7 +443,7 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
     } else lines.push(`[${baseLabel}][${ch.cur}]overlay=x='${xe}':y='${ye}':eof_action=pass:enable='between(t,${n(s0, 3)},${n(s1, 3)})'[${next}]`)
     baseLabel = next
   }
-  const notOnTop = (c: Clip) => !c.onTop || isBehind(project, c)
+  const notOnTop = (c: Clip) => !c.onTop || c.type === 'adjustment' || isBehind(project, c)
   /** a later pass shows the same full-length subtitle script, shifted to where the pass starts */
   const subtitles = (file: string) => {
     const draw = `ass=filename=${file}:fontsdir=fonts`
@@ -388,6 +489,14 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
     lines.push(`[${vFinal}]${subtitles('subs.ass')}[vass]`)
     vFinal = 'vass'
   }
+  // further caption tracks, each from its own subtitle script
+  if (!audioOnly && opts.burnCaptions) (project.extraCaptions ?? []).forEach((track, i) => {
+    const text = buildAss({ ...project, clips: [], captions: track }, { width: W, height: H, burnCaptions: true, textScale: emScale, measure: flags.extraMeasures?.[i] })
+    if (!text) return
+    writeFileSync(resolve(jobDir, `caps${i}.ass`), text)
+    lines.push(`[${vFinal}]${subtitles(`caps${i}.ass`)}[vcap${i}]`)
+    vFinal = `vcap${i}`
+  })
   // pictures lifted above the captions and text
   baseLabel = vFinal
   visual.filter((c) => !notOnTop(c)).forEach((c) => drawClip(c))
@@ -412,12 +521,24 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
     const lbl = `a${ai}`
     const f: string[] = ['asetpts=PTS-STARTPTS', 'aresample=48000', 'aformat=channel_layouts=stereo:sample_fmts=fltp']
     f.push(...atempoChain(c.speed))
+    // repairs first, so the noise reduction and compressor do not work on (or pump up) clicks, rumble and hum
+    if (c.audio.deClick) f.push('adeclick')
+    if (c.audio.lowCut) f.push('highpass=f=110', 'highpass=f=110')
+    if (c.audio.deHum) for (const hz of [50, 60, 100, 120, 150, 180]) f.push(`bandreject=f=${hz}:t=h:w=6`) // 50 and 60 Hz mains, with harmonics
     if (c.audio.denoise) f.push('afftdn=nr=18:nf=-28')
     // RNNoise neural denoiser (the model file is copied beside the filter script so no path needs escaping)
     if ((c.audio.voiceClean ?? 0) > 0.01 && ensureRnnoise(jobDir)) f.push(`arnndn=m=rnnoise.rnnn:mix=${n(c.audio.voiceClean!, 2)}`)
+    if (c.audio.gate) f.push('agate=threshold=0.015:range=0.12:ratio=3:attack=8:release=250')
+    if (c.audio.deEss) f.push('deesser=i=0.5:m=0.5:f=0.5')
     if (c.audio.enhanceVoice) f.push('highpass=f=85', 'equalizer=f=3200:t=q:w=1.1:g=3', 'acompressor=threshold=0.1:ratio=3:attack=8:release=160:makeup=2')
     if (c.audio.leveler) f.push('dynaudnorm=f=250:g=15:p=0.9:m=8')
-    if (Math.abs(c.audio.volume - 1) > 1e-3) f.push(`volume=${n(c.audio.volume, 3)}`)
+    const eq = c.audio.eq
+    if (eq?.low) f.push(`bass=g=${n(eq.low, 1)}:f=150`)
+    if (eq?.mid) f.push(`equalizer=f=1200:t=q:w=1:g=${n(eq.mid, 1)}`)
+    if (eq?.high) f.push(`treble=g=${n(eq.high, 1)}:f=5000`)
+    const level = project.tracks.find((t) => t.id === c.trackId)?.volume ?? 1
+    if (c.keys?.volume) f.push(`volume=volume='(${keyExpr(c.keys.volume)})*${n(level, 3)}':eval=frame`)
+    else if (Math.abs(c.audio.volume * level - 1) > 1e-3) f.push(`volume=${n(c.audio.volume * level, 3)}`)
     if (c.audio.fadeIn > 0) f.push(`afade=t=in:st=0:d=${n(Math.min(c.audio.fadeIn, c.duration), 3)}`)
     if (c.audio.fadeOut > 0) f.push(`afade=t=out:st=${n(Math.max(0, c.duration - c.audio.fadeOut), 3)}:d=${n(Math.min(c.audio.fadeOut, c.duration), 3)}`)
     f.push(`atrim=0:${n(c.duration, 4)}`)
@@ -466,7 +587,8 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
   const args: string[] = ['-y', '-filter_complex_threads', String(threads())]
   for (const inp of inputs) args.push(...inp)
   args.push('-filter_complex_script', 'filters.txt')
-  if (audioOnly) args.push('-map', '[aout]', '-vn', '-t', n(D, 3), ...(flags.audioArgs ?? ['-c:a', 'libmp3lame', '-b:a', '160k']))
+  if (flags.still) args.push('-map', '[vout]', '-frames:v', '1')
+  else if (audioOnly) args.push('-map', '[aout]', '-vn', '-t', n(D, 3), ...(flags.audioArgs ?? ['-c:a', 'libmp3lame', '-b:a', '160k']))
   else {
     args.push('-map', '[vout]', ...(flags.videoOnly ? ['-an'] : ['-map', '[aout]']), '-r', String(F))
     // a pass must hold an exact number of frames, or the joined video drifts against the audio
@@ -481,6 +603,7 @@ export function videoArgs(o: ExportOptions, hardware?: HardwareKind | null): str
   const rate = o.videoBitrate > 0 ? ['-b:v', `${o.videoBitrate}k`, '-maxrate', `${Math.round(o.videoBitrate * 1.5)}k`, '-bufsize', `${o.videoBitrate * 2}k`] : []
   const color = ['-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709']
   const tag = o.codec === 'h265' ? ['-tag:v', 'hvc1'] : []
+  if (o.codec === 'prores') return ['-c:v', 'prores_ks', '-profile:v', '3', '-threads', String(threads()), '-pix_fmt', 'yuv422p10le', ...color.slice(2)]
   if (hardware && o.codec !== 'vp9') return [...hardwareVideoArgs(hardware, o), ...tag, ...color]
   const x264 = o.speed === 'quality' ? 'slow' : o.speed === 'fast' ? 'veryfast' : 'medium'
   const cpu = String(threads())
@@ -493,7 +616,7 @@ export function videoArgs(o: ExportOptions, hardware?: HardwareKind | null): str
       return ['-c:v', 'libx264', '-threads', cpu, '-preset', x264, '-profile:v', 'high', ...(o.videoBitrate > 0 ? rate : ['-crf', String(o.crf)]), ...color]
   }
 }
-export const audioArgs = (o: ExportOptions): string[] => ['-c:a', o.codec === 'vp9' ? 'libopus' : 'aac', '-b:a', `${o.audioBitrate}k`]
+export const audioArgs = (o: ExportOptions): string[] => (o.codec === 'prores' ? ['-c:a', 'pcm_s16le'] : ['-c:a', o.codec === 'vp9' ? 'libopus' : 'aac', '-b:a', `${o.audioBitrate}k`])
 export const containerArgs = (o: ExportOptions): string[] => (o.codec === 'vp9' ? [] : ['-movflags', '+faststart'])
 
 export { reframeAt }

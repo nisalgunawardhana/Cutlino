@@ -7,7 +7,7 @@
  *   • cutout.webm — VP9 + alpha (+ audio) for live preview, small enough to play in real time
  *   • matte.mp4  — 8-bit grayscale matte; the exporter scales it up to the original media (alphamerge)
  */
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { resolve } from 'node:path'
 import { FFMPEG } from '../ffmpeg'
 import { lowerPriority } from '../system'
@@ -95,7 +95,10 @@ export async function removeBackground(o: BgRemoveOptions): Promise<{ previewPat
         bytes[i] = v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0
       }
       prev = cur
-      if (!enc.stdin.write(bytes)) await new Promise<void>((r) => enc.stdin.once('drain', () => r()))
+      if (!enc.stdin.write(bytes)) await drained(enc)
+      // cancelled, or the encoder died, while it was catching up
+      if (o.signal?.aborted) throw new Error('cancelled')
+      if (enc.exitCode !== null || enc.signalCode !== null) break
       n++
       if (n % 3 === 0) o.onProgress?.(Math.min(0.97, n / total), `Segmenting subject · frame ${n}/${total}`)
     }
@@ -109,4 +112,14 @@ export async function removeBackground(o: BgRemoveOptions): Promise<{ previewPat
     o.signal?.removeEventListener('abort', killEnc)
     if (enc.exitCode === null) enc.kill('SIGKILL')
   }
+}
+
+/** Waits until the encoder can take more, or has gone: a killed process never emits `drain`. */
+function drained(child: ChildProcess): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve()
+  return new Promise((resolve) => {
+    const done = () => { child.stdin!.off('drain', done); child.off('close', done); resolve() }
+    child.stdin!.once('drain', done)
+    child.once('close', done)
+  })
 }

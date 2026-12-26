@@ -8,6 +8,9 @@ import { emojiUrl } from '@shared/emoji'
 import { reframeAt } from '@shared/timeline'
 import { behindLayers, captionsBehind, isBehind } from '@shared/behind'
 import { paintFrame, type FrameStyle } from '@shared/frame'
+import { applyDissolves, hasHsl, keyValue, paintMask, regionAt } from '@shared/effects'
+import type { Mask } from '@shared/types'
+import { usePixelCanvas } from './PixelCanvas'
 
 export interface CompProps { project: Project; media: Record<string, MediaAsset | undefined>; [k: string]: unknown }
 
@@ -64,10 +67,47 @@ const GradeDefs: React.FC<{ clips: Clip[] }> = ({ clips }) => {
 // ───────────────────────── visual clip ─────────────────────────
 const ease = (x: number) => x * x * (3 - 2 * x)
 
-const VisualClip: React.FC<{ clip: Clip; media?: MediaAsset; cutoutMedia?: MediaAsset; W: number; H: number; fps: number; muted: boolean; tight?: boolean }> = ({ clip: c, media, cutoutMedia, W, H, fps, muted, tight }) => {
+// ───────────────────────── masks ─────────────────────────
+const maskUrls = new Map<string, string>()
+/** The mask the export uses, as a CSS mask image (painted small; the browser stretches it to the picture). */
+export function maskUrl(m: Mask, w: number, h: number): string {
+  const k = Math.min(1, 480 / Math.max(w, h))
+  const mw = Math.max(2, Math.round(w * k)), mh = Math.max(2, Math.round(h * k))
+  const key = `${JSON.stringify(m)}:${mw}x${mh}`
+  let url = maskUrls.get(key)
+  if (!url) {
+    const alpha = paintMask(m, mw, mh)
+    const canvas = document.createElement('canvas')
+    canvas.width = mw; canvas.height = mh
+    const img = new ImageData(mw, mh)
+    for (let i = 0; i < alpha.length; i++) img.data[i * 4 + 3] = alpha[i]
+    canvas.getContext('2d')!.putImageData(img, 0, 0)
+    if (maskUrls.size > 60) maskUrls.clear()
+    maskUrls.set(key, (url = canvas.toDataURL()))
+  }
+  return url
+}
+const maskCss = (m: Mask | null | undefined, w: number, h: number): React.CSSProperties =>
+  m ? { maskImage: `url(${maskUrl(m, w, h)})`, maskSize: '100% 100%', WebkitMaskImage: `url(${maskUrl(m, w, h)})`, WebkitMaskSize: '100% 100%' } : {}
+
+/** A picture that goes through the pixel renderer: the source plays hidden and every frame is redrawn on a canvas. */
+const Pixels: React.FC<{ clip: Clip; image?: string; video?: (onFrame: (f: CanvasImageSource) => void, style: React.CSSProperties) => React.ReactNode; style: React.CSSProperties }> = ({ clip: c, image, video, style }) => {
+  const { canvas, draw } = usePixelCanvas(c.chroma, c.grade, hasHsl(c.grade))
+  const hidden: React.CSSProperties = { ...style, opacity: 0 }
+  return (
+    <>
+      {image ? <Img src={image} style={hidden} onLoad={(e: React.SyntheticEvent<HTMLImageElement>) => draw(e.currentTarget)} /> : video!(draw, hidden)}
+      <canvas ref={canvas} style={style} />
+    </>
+  )
+}
+
+const VisualClip: React.FC<{ clip: Clip; media?: MediaAsset; cutoutMedia?: MediaAsset; backdropMedia?: MediaAsset; level?: number; W: number; H: number; fps: number; muted: boolean; tight?: boolean }> = ({ clip: c0, media, cutoutMedia, backdropMedia, level = 1, W, H, fps, muted, tight }) => {
   const frame = useCurrentFrame()
   const detail = useEditor((s) => s.fxPreview)
   const t = frame / fps
+  // animated values replace the fixed ones for this frame
+  const c = c0.keys ? { ...c0, transform: { ...c0.transform, x: keyValue(c0, 'x', t, c0.transform.x), y: keyValue(c0, 'y', t, c0.transform.y), scale: keyValue(c0, 'scale', t, c0.transform.scale), opacity: keyValue(c0, 'opacity', t, c0.transform.opacity) } } : c0
   const tr = c.transform
   const span = c.duration * c.speed
 
@@ -76,13 +116,13 @@ const VisualClip: React.FC<{ clip: Clip; media?: MediaAsset; cutoutMedia?: Media
   const tin = c.transitionIn, tout = c.transitionOut
   if (tin) {
     const p = ease(Math.min(1, t / tin.duration))
-    if (tin.type === 'fade') opacity *= p
+    if (tin.type === 'fade' || tin.type === 'dissolve') opacity *= p
     else if (tin.type === 'zoom') { opacity *= p; zoom *= 1.15 - 0.15 * p }
     else if (p < 1) { const d = 1 - p; if (tin.type === 'slide-left') dx += W * d; if (tin.type === 'slide-right') dx -= W * d; if (tin.type === 'slide-up') dy += H * d; if (tin.type === 'slide-down') dy -= H * d }
   }
   if (tout) {
     const p = ease(Math.min(1, Math.max(0, (t - (c.duration - tout.duration)) / tout.duration)))
-    if (tout.type === 'fade' || tout.type === 'zoom') opacity *= 1 - p
+    if (tout.type === 'fade' || tout.type === 'zoom' || tout.type === 'dissolve') opacity *= 1 - p
     else { if (tout.type === 'slide-left') dx -= W * p; if (tout.type === 'slide-right') dx += W * p; if (tout.type === 'slide-up') dy -= H * p; if (tout.type === 'slide-down') dy += H * p }
   }
 
@@ -110,16 +150,28 @@ const VisualClip: React.FC<{ clip: Clip; media?: MediaAsset; cutoutMedia?: Media
   const trimBefore = Math.max(0, Math.round((useCutout ? c.in - c.cutout!.from : c.in) * fps))
   const srcW = media.width || W, srcH = media.height || H
 
-  const player = media.kind === 'image'
-    ? null
-    : (style: React.CSSProperties) => (
-      <Html5Video
-        src={mediaSrc(srcMedia, !useCutout)} trimBefore={trimBefore} playbackRate={c.speed} muted={muted || c.audio.muted}
-        volume={(f: number) => Math.min(1, c.audio.volume * audioFade(c, f / fps))} style={style} pauseWhenBuffering acceptableTimeShiftInSeconds={tight ? 0.08 : 0.4}
-      />
-    )
-  const image = (style: React.CSSProperties) => <Img src={media.url} style={style} />
-  const el = (style: React.CSSProperties) => (media.kind === 'image' ? image(style) : player!(style))
+  const volume = (f: number) => Math.min(1, keyValue(c0, 'volume', f / fps, c.audio.volume) * level * audioFade(c, f / fps))
+  const shift = tight || c.backdrop ? 0.08 : 0.4
+  const video = (src: string, style: React.CSSProperties, silent: boolean, onFrame?: (f: CanvasImageSource) => void) => (
+    <Html5Video src={src} trimBefore={trimBefore} playbackRate={c.speed} muted={silent} volume={volume} style={style} onVideoFrame={onFrame} pauseWhenBuffering acceptableTimeShiftInSeconds={shift} />
+  )
+  const src = media.kind === 'image' ? media.url : mediaSrc(srcMedia, !useCutout)
+  const silent = muted || c.audio.muted
+  const main = (style: React.CSSProperties) => {
+    if (c.chroma || hasHsl(c.grade)) return media.kind === 'image' ? <Pixels clip={c} image={src} style={style} /> : <Pixels clip={c} style={style} video={(onFrame, hidden) => video(src, hidden, silent, onFrame)} />
+    return media.kind === 'image' ? <Img src={src} style={style} /> : video(src, style, silent)
+  }
+  // the chosen background behind the cut-out person
+  const behind = (style: React.CSSProperties) => {
+    const b = c.backdrop!
+    const sc = Math.min(W, H) / 1080
+    const blur = b.color ? 0 : b.blur * 40 * sc
+    const look: React.CSSProperties = { ...style, filter: `${blur ? `blur(${blur}px) ` : ''}brightness(${1 + b.brightness}) saturate(${1 + b.saturation})`, ...(blur ? { transform: `scale(${1 + (3 * blur) / Math.min(W, H)})` } : {}) }
+    if (b.color) return <div style={{ ...style, background: b.color, filter: `brightness(${1 + b.brightness}) saturate(${1 + b.saturation})` }} />
+    if (b.mediaId && backdropMedia) return backdropMedia.kind === 'image' ? <Img src={backdropMedia.url} style={{ ...look, objectFit: 'cover' }} /> : <Html5Video src={mediaSrc(backdropMedia)} muted loop style={{ ...look, objectFit: 'cover' }} />
+    return media.kind === 'image' ? <Img src={media.url} style={look} /> : <Html5Video src={mediaSrc(media)} trimBefore={Math.max(0, Math.round(c.in * fps))} playbackRate={c.speed} muted style={look} pauseWhenBuffering acceptableTimeShiftInSeconds={shift} />
+  }
+  const el = (style: React.CSSProperties) => (c.backdrop && useCutout ? <>{behind(style)}{main(style)}</> : main(style))
 
   // ─ reframe: cover-fit + moving crop window
   if (c.reframe && media.kind === 'video') {
@@ -131,7 +183,7 @@ const VisualClip: React.FC<{ clip: Clip; media?: MediaAsset; cutoutMedia?: Media
     const { cx, cy } = reframeAt(c.reframe.keyframes, t * c.speed)
     const left = Math.min(Math.max(cx * cw - W / 2, 0), cw - W), top = Math.min(Math.max(cy * ch - H / 2, 0), ch - H)
     return (
-      <AbsoluteFill style={{ overflow: 'hidden', opacity, filter }}>
+      <AbsoluteFill style={{ overflow: 'hidden', opacity, filter, ...maskCss(c.mask, W, H) }}>
         {el({ position: 'absolute', width: px(cw / keepW), height: px(ch / keepH), left: px(-left - (l * cw) / keepW), top: px(-top - (top0 * ch) / keepH), objectFit: 'fill' })}
         {vig > 0 && <Vignette v={vig} />}
       </AbsoluteFill>
@@ -143,8 +195,8 @@ const VisualClip: React.FC<{ clip: Clip; media?: MediaAsset; cutoutMedia?: Media
   if (c.frame) {
     const flip = `scale(${tr.flipH ? -1 : 1}, ${tr.flipV ? -1 : 1})`
     return (
-      <Framed style={c.frame} w={Math.round(bw)} h={Math.round(bh)} wrapper={{ position: 'absolute', opacity, filter }} move={`translate(${tr.x * W + dx}px, ${tr.y * H + dy}px) rotate(${tr.rotation}deg) scale(${zoom})`}>
-        <div style={{ width: '100%', height: '100%', overflow: 'hidden', transform: flip, position: 'relative' }}>
+      <Framed style={c.frame} time={c.start + t} w={Math.round(bw)} h={Math.round(bh)} wrapper={{ position: 'absolute', opacity, filter }} move={`translate(${tr.x * W + dx}px, ${tr.y * H + dy}px) rotate(${tr.rotation}deg) scale(${zoom})`}>
+        <div style={{ width: '100%', height: '100%', overflow: 'hidden', transform: flip, position: 'relative', ...maskCss(c.mask, Math.round(bw), Math.round(bh)) }}>
           {el({ position: 'absolute', width: px(bw / Math.max(0.05, 1 - cr.l - cr.r)), height: px(bh / Math.max(0.05, 1 - cr.t - cr.b)), left: px((-cr.l * bw) / Math.max(0.05, 1 - cr.l - cr.r)), top: px((-cr.t * bh) / Math.max(0.05, 1 - cr.t - cr.b)), objectFit: 'fill' })}
           {vig > 0 && <Vignette v={vig} />}
         </div>
@@ -153,7 +205,7 @@ const VisualClip: React.FC<{ clip: Clip; media?: MediaAsset; cutoutMedia?: Media
   }
   const fullW = bw / Math.max(0.05, 1 - cr.l - cr.r), fullH = bh / Math.max(0.05, 1 - cr.t - cr.b)
   return (
-    <div style={{ ...wrapperBase, width: px(bw), height: px(bh), transform: `translate(-50%, -50%) ${common}` }}>
+    <div style={{ ...wrapperBase, width: px(bw), height: px(bh), transform: `translate(-50%, -50%) ${common}`, ...maskCss(c.mask, Math.round(bw), Math.round(bh)) }}>
       {el({ position: 'absolute', width: px(fullW), height: px(fullH), left: px(-cr.l * fullW), top: px(-cr.t * fullH), objectFit: 'fill' })}
       {vig > 0 && <Vignette v={vig} />}
     </div>
@@ -175,14 +227,18 @@ function frameImage(style: FrameStyle, w: number, h: number) {
   return hit
 }
 
+const spun = (deg: number, seconds: number): React.CSSProperties => (deg ? { filter: `hue-rotate(${(seconds * deg) % 360}deg)` } : {})
+
 /** The picture stays centred where the clip is; the frame is drawn around it. */
-const Framed: React.FC<{ style: FrameStyle; w: number; h: number; wrapper: React.CSSProperties; move: string; children: React.ReactNode }> = ({ style, w, h, wrapper, move, children }) => {
+const Framed: React.FC<{ style: FrameStyle; w: number; h: number; time: number; wrapper: React.CSSProperties; move: string; children: React.ReactNode }> = ({ style, w, h, time, wrapper, move, children }) => {
   const { url, geo } = frameImage(style, Math.max(2, w), Math.max(2, h))
   const cx = geo.left + w / 2, cy = geo.top + h / 2
+  const paint = <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', ...spun(geo.spin, time) }} />
   return (
     <div style={{ ...wrapper, left: `calc(50% - ${cx}px)`, top: `calc(50% - ${cy}px)`, width: geo.width, height: geo.height, transformOrigin: `${cx}px ${cy}px`, transform: move }}>
-      <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-      <div style={{ position: 'absolute', left: geo.left, top: geo.top, width: w, height: h }}>{children}</div>
+      {!geo.over && paint}
+      <div style={{ position: 'absolute', left: geo.left, top: geo.top, width: w, height: h, borderRadius: geo.inner || undefined, overflow: geo.inner ? 'hidden' : undefined }}>{children}</div>
+      {geo.over && paint}
     </div>
   )
 }
@@ -207,10 +263,10 @@ function audioFade(c: Clip, t: number): number {
   return g
 }
 
-const AudioClip: React.FC<{ clip: Clip; media: MediaAsset; fps: number; muted: boolean }> = ({ clip: c, media, fps, muted }) => (
+const AudioClip: React.FC<{ clip: Clip; media: MediaAsset; fps: number; muted: boolean; level: number }> = ({ clip: c, media, fps, muted, level }) => (
   <Html5Audio
     src={media.url} trimBefore={Math.round(c.in * fps)} playbackRate={c.speed} muted={muted || c.audio.muted}
-    volume={(f: number) => Math.min(1, c.audio.volume * audioFade(c, f / fps))} acceptableTimeShiftInSeconds={0.4}
+    volume={(f: number) => Math.min(1, keyValue(c, 'volume', f / fps, c.audio.volume) * level * audioFade(c, f / fps))} acceptableTimeShiftInSeconds={0.4}
   />
 )
 
@@ -224,19 +280,28 @@ const TextClip: React.FC<{ clip: Clip; W: number; H: number; fps: number; noWrap
   const tx = c.text!
   const s = tx.style
   const sc = Math.min(W, H) / 1080
-  let opacity = c.transform.opacity, scale = c.transform.scale, dy = 0
+  let opacity = c.transform.opacity, scale = c.transform.scale, dx = 0, dy = 0, blur = 0
   let content = s.uppercase ? tx.content.toLocaleUpperCase() : tx.content
   switch (tx.animation) {
     case 'fade': opacity *= Math.min(1, t / 0.25) * Math.min(1, (c.duration - t) / 0.25); break
     case 'pop': scale *= 0.6 + 0.4 * ease(Math.min(1, t / 0.2)); break
     case 'slide-up': { const p = ease(Math.min(1, t / 0.35)); dy = (1 - p) * 60 * sc; opacity *= Math.min(1, t / 0.2) * Math.min(1, (c.duration - t) / 0.15); break }
+    case 'slide-down': case 'slide-left': case 'slide-right': {
+      const off = 1 - ease(Math.min(1, t / 0.35))
+      if (tx.animation === 'slide-down') dy = -off * 60 * sc
+      else dx = (tx.animation === 'slide-left' ? 1 : -1) * off * 90 * sc
+      opacity *= Math.min(1, t / 0.2) * Math.min(1, (c.duration - t) / 0.15); break
+    }
+    case 'zoom-out': scale *= 1.5 - 0.5 * ease(Math.min(1, t / 0.3)); opacity *= Math.min(1, t / 0.15); break
+    case 'blur-in': blur = (1 - Math.min(1, t / 0.35)) * 16 * sc; opacity *= Math.min(1, t / 0.25); break
     case 'typewriter': { const chars = [...content]; const reveal = Math.min(c.duration * 0.6, chars.length * 0.05); content = chars.slice(0, Math.ceil(chars.length * Math.min(1, t / reveal))).join(''); break }
   }
   return (
     <AbsoluteFill style={{ pointerEvents: 'none' }}>
       <div style={{
         position: 'absolute', left: '50%', top: '50%', width: noWrap ? 'max-content' : px(W * 0.82), textAlign: s.align, opacity,
-        transform: `translate(-50%, -50%) translate(${c.transform.x * W}px, ${c.transform.y * H + dy}px) rotate(${c.transform.rotation}deg) scale(${scale})`,
+        transform: `translate(-50%, -50%) translate(${c.transform.x * W + dx}px, ${c.transform.y * H + dy}px) rotate(${c.transform.rotation}deg) scale(${scale})`,
+        filter: blur > 0 ? `blur(${blur}px)` : undefined,
         fontFamily: fontStack(s.font), fontSize: px(s.size * sc), fontWeight: s.weight, color: s.color, lineHeight: s.lineSpacing, whiteSpace: noWrap ? 'pre' : 'pre-wrap',
         ...strokeCss(s.outlineWidth * sc, s.outlineColor),
         textShadow: textShadowCss(s, sc),
@@ -380,13 +445,44 @@ const OutlineFilter: React.FC<{ id: string; radius: number; color: string }> = (
 
 const outlineShadow = (r: number, color: string) => [[r, 0], [-r, 0], [0, -r], [0, r]].map(([x, y]) => `drop-shadow(${x}px ${y}px 0 ${color})`).join(' ')
 
+// ───────────────────────── adjustment layers ─────────────────────────
+/** Filters whatever is already drawn underneath, over the whole frame or one (moving) area. */
+const Adjustment: React.FC<{ clip: Clip; W: number; H: number; fps: number }> = ({ clip: c, W, H, fps }) => {
+  const t = useCurrentFrame() / fps
+  const sc = Math.min(W, H) / 1080
+  const r = c.region
+  const filters: string[] = []
+  if (previewActive(c.grade, true)) filters.push(`url(#g-${c.id})`)
+  // blocks cannot be drawn this way, so a strong blur stands in for them until export
+  const blur = c.blur * 40 * sc + (r ? r.pixelate * 40 * sc : 0)
+  if (blur) filters.push(`blur(${blur}px)`)
+  const backdropFilter = filters.join(' ') || undefined
+  let area: React.CSSProperties = { inset: 0 }
+  if (r) {
+    const { cx, cy } = regionAt(r, t)
+    const w = r.w * W, h = r.h * H
+    const inner = r.shape === 'ellipse' ? 1 : 1 - (2 * r.feather * Math.min(w, h)) / w
+    area = { left: cx * W - w / 2, top: cy * H - h / 2, width: w, height: h, ...maskCss({ shape: r.shape, x: 0.5, y: 0.5, w: inner, h: inner, feather: r.feather, invert: false }, Math.round(w), Math.round(h)) }
+  }
+  return (
+    <AbsoluteFill style={{ pointerEvents: 'none' }}>
+      <div style={{ position: 'absolute', ...area, backdropFilter, WebkitBackdropFilter: backdropFilter }}>
+        {c.grade.vignette > 0 && <Vignette v={c.grade.vignette} />}
+      </div>
+      {c.frame && <img src={frameImage(c.frame, W, H).url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', ...spun(frameImage(c.frame, W, H).geo.spin, c.start + t) }} />}
+    </AbsoluteFill>
+  )
+}
+
 // ───────────────────────── composition root ─────────────────────────
-export const VirelloComposition: React.FC<CompProps> = ({ project, media }) => {
+export const VirelloComposition: React.FC<CompProps> = ({ project: source, media }) => {
   const { width: W, height: H, fps } = useVideoConfig()
+  const project = useMemo(() => ({ ...source, clips: applyDissolves(source.clips) }), [source])
+  const level = (id: string) => project.tracks.find((t) => t.id === id)?.volume ?? 1
   const trackIdx = useMemo(() => new Map(project.tracks.map((t, i) => [t.id, i])), [project.tracks])
   const track = (id: string) => project.tracks.find((t) => t.id === id)
   const visual = useMemo(() => project.clips
-    .filter((c) => c.type === 'video' || c.type === 'image' || c.type === 'background')
+    .filter((c) => c.type === 'video' || c.type === 'image' || c.type === 'background' || c.type === 'adjustment')
     .filter((c) => !track(c.trackId)?.hidden)
     .sort((a, b) => (trackIdx.get(a.trackId)! - trackIdx.get(b.trackId)!) || a.start - b.start), [project.clips, project.tracks]) // eslint-disable-line
   const audio = project.clips.filter((c) => c.type === 'audio')
@@ -395,15 +491,15 @@ export const VirelloComposition: React.FC<CompProps> = ({ project, media }) => {
 
   const picture = (c: Clip) => (
     <Sequence key={c.id} {...frames(c)} premountFor={fps}>
-      <AbsoluteFill>
-        <VisualClip clip={c} media={c.mediaId ? media[c.mediaId] : undefined} cutoutMedia={c.cutout ? media[c.cutout.previewMediaId] : undefined} W={W} H={H} fps={fps} muted={!!track(c.trackId)?.muted} />
-      </AbsoluteFill>
+      {c.type === 'adjustment' ? <Adjustment clip={c} W={W} H={H} fps={fps} /> : <AbsoluteFill>
+        <VisualClip clip={c} media={c.mediaId ? media[c.mediaId] : undefined} cutoutMedia={c.cutout ? media[c.cutout.previewMediaId] : undefined} backdropMedia={c.backdrop?.mediaId ? media[c.backdrop.mediaId] : undefined} level={level(c.trackId)} W={W} H={H} fps={fps} muted={!!track(c.trackId)?.muted} />
+      </AbsoluteFill>}
     </Sequence>
   )
 
   const layers = behindLayers(project, visual)
   const playing = useEditor((s) => s.playing)
-  const notOnTop = (c: Clip) => !c.onTop || isBehind(project, c)
+  const notOnTop = (c: Clip) => !c.onTop || c.type === 'adjustment' || isBehind(project, c)
   const captions = project.captions && project.captions.cues.length > 0 ? project.captions : null
   const capsBehind = captionsBehind(project)
 
@@ -429,11 +525,12 @@ export const VirelloComposition: React.FC<CompProps> = ({ project, media }) => {
       {layers.over.filter(notOnTop).map(picture)}
       {audio.map((c) => {
         const m = c.mediaId ? media[c.mediaId] : undefined
-        return m ? <Sequence key={c.id} {...frames(c)} premountFor={Math.round(fps / 2)}><AudioClip clip={c} media={m} fps={fps} muted={!!track(c.trackId)?.muted} /></Sequence> : null
+        return m ? <Sequence key={c.id} {...frames(c)} premountFor={Math.round(fps / 2)}><AudioClip clip={c} media={m} fps={fps} muted={!!track(c.trackId)?.muted} level={level(c.trackId)} /></Sequence> : null
       })}
       {texts.filter((c) => !isBehind(project, c)).map((c) => <Sequence key={c.id} {...frames(c)} layout="none"><TextClip clip={c} W={W} H={H} fps={fps} /></Sequence>)}
       {captions && !capsBehind && <CaptionsFromFrame captions={captions} W={W} H={H} fps={fps} />}
       {captions && <EmojiFromFrame captions={captions} W={W} H={H} fps={fps} />}
+      {project.extraCaptions?.map((track, i) => <CaptionsFromFrame key={i} captions={track} W={W} H={H} fps={fps} />)}
       {visual.filter((c) => !notOnTop(c)).map(picture)}
     </AbsoluteFill>
   )

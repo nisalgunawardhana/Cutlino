@@ -3,6 +3,7 @@ import type { CaptionStyle, CaptionTrack, Cue } from '@shared/types'
 import { uid } from '@shared/types'
 import { CAPTION_PRESETS, FONT_FAMILIES, defaultCaptionStyle, type CaptionPreset } from '@shared/presets'
 import { LANGUAGES, mergeCues, parseSubtitles, splitCue, toSRT, toVTT } from '@shared/captions'
+import { CaptionTracks } from './CaptionTracks'
 import { fmtTime, projectDuration } from '@shared/timeline'
 import { api } from '../api'
 import { useEditor } from '../store/editor'
@@ -13,6 +14,7 @@ import { CAPTION_DRAG_TYPE, applyCaptionPreset } from '../lib/captionStyle'
 import { redoCutout } from '../lib/autoCutout'
 import { CutStatus } from './CutStatus'
 import { ColorField, Group, NumberInput, Section, Select, Slider, Toggle } from './ui'
+import { FontPicker } from './FontPicker'
 import { EmojiButton, PolishTools, WordEditor } from './TranscriptTools'
 import * as Ic from './icons'
 
@@ -38,6 +40,7 @@ export const CaptionsPanel: React.FC = () => {
       </div>
       {captions && <div className="tabs cap-tabs">{TABS.filter((t) => captions.cues.length > 0 || t.always).map((t) => <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>{captions.cues.length === 0 && t.id === 'transcript' ? 'Generate' : t.label}</button>)}</div>}
       <div className="panel-body cap-panel">
+        <CaptionTracks />
         {!captions ? <Generate />
           : tab === 'templates' ? <Templates style={captions.style} />
           : tab === 'design' ? <Design style={captions.style} />
@@ -157,7 +160,6 @@ const Transcript: React.FC<{ captions: CaptionTrack }> = ({ captions }) => {
 }
 
 // ───────────────── style ─────────────────
-const FONT_OPTS = FONT_FAMILIES.map((f) => ({ value: f.family, label: f.family + (f.sinhala ? ' (සිංහල)' : '') }))
 const CATS = ['All', 'Behind me', 'Modern', 'Viral', 'Colour tags', 'Glow', 'Clean', 'Sinhala'] as const
 const SINHALA_FONTS = new Set(FONT_FAMILIES.filter((f) => f.sinhala).map((f) => f.family))
 const catOf = (p: CaptionPreset): (typeof CATS)[number] => {
@@ -249,7 +251,7 @@ const Design: React.FC<{ style: CaptionStyle }> = ({ style: s }) => {
         <div className="faint" style={{ fontSize: 11 }}>Or drag the captions on the preview. Pull a corner to resize them.</div>
       </Group>
       <Group title="Text" open>
-        <Select label="Font" value={s.font} options={FONT_OPTS} onChange={(v) => set({ font: v })} />
+        <FontPicker value={s.font} onChange={(v) => set({ font: v })} />
         <Slider label="Size" value={s.size} min={20} max={300} step={1} def={54} onChange={(v) => set({ size: v })} {...txn} />
         <Slider label="Weight" value={s.weight} min={300} max={900} step={100} def={600} onChange={(v) => set({ weight: v })} {...txn} />
         <Slider label="Line spacing" value={s.lineSpacing} min={0.8} max={2} step={0.05} def={1.1} onChange={(v) => set({ lineSpacing: v })} {...txn} />

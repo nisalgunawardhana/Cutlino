@@ -9,8 +9,10 @@ import { FONT_FAMILIES } from '../../shared/presets'
 
 const SINHALA_FONT = 'Noto Sans Sinhala'
 const LATIN_FALLBACK = 'Inter'
-/** Fonts that carry Sinhala glyphs (and usually no Latin ones). */
+/** Fonts that carry Sinhala glyphs. */
 const SINHALA_FONTS = new Set(FONT_FAMILIES.filter((f) => f.sinhala).map((f) => f.family))
+/** …and of those, the ones with no Latin letters. */
+const NO_LATIN = new Set(FONT_FAMILIES.filter((f) => 'noLatin' in f).map((f) => f.family))
 
 const cs = (t: number) => Math.max(0, Math.round(t * 100))
 function assTime(t: number): string {
@@ -47,7 +49,7 @@ function fontRuns(text: string, font: string, spacing = 0): string {
   if (!hasSinhala(t)) return t
   if (font === SINHALA_FONT) return spacing ? `{\\fsp0}${t}{\\fsp${spacing.toFixed(1)}}` : t
   const siFont = SINHALA_FONTS.has(font) ? font : SINHALA_FONT
-  const latinFont = SINHALA_FONTS.has(font) ? LATIN_FALLBACK : font
+  const latinFont = NO_LATIN.has(font) ? LATIN_FALLBACK : font
   const out: string[] = []
   let cur = '', curSi: boolean | null = null
   for (const ch of t) {
@@ -229,6 +231,14 @@ export function buildAss(p: Project, o: AssOptions): string | null {
       case 'fade': events.push({ layer: 0, start, end, style: name, text: `{${head}\\pos(${px.toFixed(0)},${y.toFixed(0)})\\fad(250,250)${sc}}${body(content)}` }); break
       case 'pop': events.push({ layer: 0, start, end, style: name, text: `{${head}\\pos(${px.toFixed(0)},${y.toFixed(0)})\\fscx${(c.transform.scale * 60).toFixed(0)}\\fscy${(c.transform.scale * 60).toFixed(0)}\\t(0,200,\\fscx${(c.transform.scale * 100).toFixed(0)}\\fscy${(c.transform.scale * 100).toFixed(0)})}${body(content)}` }); break
       case 'slide-up': events.push({ layer: 0, start, end, style: name, text: `{${head}\\move(${px.toFixed(0)},${(y + 60 * scale).toFixed(0)},${px.toFixed(0)},${y.toFixed(0)},0,350)\\fad(200,150)${sc}}${body(content)}` }); break
+      case 'slide-down': case 'slide-left': case 'slide-right': {
+        const anim = c.text!.animation
+        const fromX = anim === 'slide-left' ? px + 90 * scale : anim === 'slide-right' ? px - 90 * scale : px
+        const fromY = anim === 'slide-down' ? y - 60 * scale : y
+        events.push({ layer: 0, start, end, style: name, text: `{${head}\\move(${fromX.toFixed(0)},${fromY.toFixed(0)},${px.toFixed(0)},${y.toFixed(0)},0,350)\\fad(200,150)${sc}}${body(content)}` }); break
+      }
+      case 'zoom-out': events.push({ layer: 0, start, end, style: name, text: `{${head}\\pos(${px.toFixed(0)},${y.toFixed(0)})\\fad(150,0)\\fscx${(c.transform.scale * 150).toFixed(0)}\\fscy${(c.transform.scale * 150).toFixed(0)}\\t(0,300,\\fscx${(c.transform.scale * 100).toFixed(0)}\\fscy${(c.transform.scale * 100).toFixed(0)})}${body(content)}` }); break
+      case 'blur-in': events.push({ layer: 0, start, end, style: name, text: `{${head}\\pos(${px.toFixed(0)},${y.toFixed(0)})\\fad(250,0)${sc}\\blur12\\t(0,350,\\blur0)}${body(content)}` }); break
       case 'typewriter': {
         const chars = [...content]
         const steps = Math.min(chars.length, 60)
@@ -247,7 +257,7 @@ export function buildAss(p: Project, o: AssOptions): string | null {
     if ((ts.glow ?? 0) > 0 && !ts.box) {
       const g = ts.glow! * scale, col = colorNoAlpha(ts.glowColor ?? '#ffffff')
       const tag = `\\bord${(g * 0.3).toFixed(1)}\\blur${(g * 0.95).toFixed(1)}\\shad0\\1c${col}&\\3c${col}&\\3a&H20&`
-      const glows = events.slice(firstEvent).map((e) => ({ ...e, text: e.text.replace(/^\{/, `{${tag}`) }))
+      const glows = events.slice(firstEvent).map((e) => ({ ...e, text: e.text.replace('\\blur12\\t(0,350,\\blur0)', '').replace(/^\{/, `{${tag}`) }))
       events.splice(firstEvent, 0, ...glows)
     }
   })

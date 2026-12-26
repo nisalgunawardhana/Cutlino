@@ -34,12 +34,20 @@ describe('screen layouts', () => {
   })
 
   it('paints frames with a transparent corner and an opaque bezel', () => {
-    for (const style of FRAME_STYLES) {
+    // 'glow' is light laid over the picture, so it has no bezel: see the next test
+    for (const style of FRAME_STYLES.filter((s) => s !== 'glow')) {
       const { geo, rgba } = paintFrame(style, 640, 360)
       expect(geo).toEqual(frameGeometry(style, 640, 360))
       expect(rgba.length).toBe(geo.width * geo.height * 4)
       expect(rgba[3]).toBe(0)
       expect(rgba[(Math.floor(geo.height / 2) * geo.width) * 4 + 3]).toBe(255)
     }
+  })
+
+  it('paints the glow on the edges only', () => {
+    const { geo, rgba } = paintFrame('glow', 640, 360)
+    expect([geo.width, geo.height, geo.over]).toEqual([640, 360, true])
+    expect(rgba[(180 * 640) * 4 + 3]).toBeGreaterThan(200)
+    expect(rgba[(180 * 640 + 320) * 4 + 3]).toBe(0)
   })
 })

@@ -9,8 +9,7 @@ import { buildProxy, ingestFile } from '../media'
 import { ensureSfxLibrary } from '../sfx'
 import { startExport } from '../render/export'
 import { hardwareEncoder } from '../render/encoders'
-import { HttpError, exportDir, exportsStore, media, projects, templates, versions } from '../store'
-import { TemplateSchema } from '../../shared/templates'
+import { HttpError, exportDir, exportsStore, media, projects, versions } from '../store'
 import { emptyProject, ProjectSchema, ProjectSettingsSchema, uid, type Project } from '../../shared/types'
 import { z } from 'zod'
 import { FONT_FAMILIES } from '../../shared/presets'
@@ -57,9 +56,16 @@ core.get('/projects/:id', wrap((req, res) => {
     if (c.mediaId) extra.add(c.mediaId)
     for (const k of [c.cutout, c.subject]) if (k) { extra.add(k.previewMediaId); extra.add(k.matteMediaId) }
     if (c.grade.lut) extra.add(c.grade.lut.mediaId)
+    if (c.backdrop?.mediaId) extra.add(c.backdrop.mediaId)
+    if (c.reversed) extra.add(c.reversed.mediaId)
   }
   for (const id of extra) { const m = media.get(id); if (m) mediaMap[id] = m }
   res.json({ project: p, media: mediaMap })
+}))
+core.get('/projects/:id/revision', wrap((req, res) => {
+  const p = projects.get(pid(req))
+  if (!p) throw new HttpError(404, 'Project not found')
+  res.json({ updatedAt: p.updatedAt })
 }))
 core.put('/projects/:id', wrap((req, res) => {
   const p = ProjectSchema.parse(req.body)
@@ -109,7 +115,7 @@ core.patch('/media/:id', wrap((req, res) => {
   res.json(m)
 }))
 core.delete('/media/:id', wrap((req, res) => {
-  for (const f of projects.list()) { const p = projects.get(f.id); if (p?.clips.some((c) => [c.mediaId, c.grade.lut?.mediaId, c.cutout?.previewMediaId, c.cutout?.matteMediaId, c.subject?.previewMediaId, c.subject?.matteMediaId].includes(pid(req)))) throw new HttpError(409, `Media is used by project “${p.name}”`) }
+  for (const f of projects.list()) { const p = projects.get(f.id); if (p?.clips.some((c) => [c.mediaId, c.grade.lut?.mediaId, c.cutout?.previewMediaId, c.cutout?.matteMediaId, c.subject?.previewMediaId, c.subject?.matteMediaId, c.backdrop?.mediaId, c.reversed?.mediaId].includes(pid(req)))) throw new HttpError(409, `Media is used by project “${p.name}”`) }
   media.delete(pid(req)); res.json({ ok: true })
 }))
 core.post('/sfx/ensure', wrap(async (_req, res) => res.json(await ensureSfxLibrary())))
@@ -135,16 +141,6 @@ core.delete('/exports/:id', wrap((req, res) => {
   exportsStore.remove(pid(req))
   res.json({ ok: true })
 }))
-
-// ───────── templates ─────────
-core.get('/templates', wrap((_req, res) => res.json(templates.list())))
-core.post('/templates', wrap((req, res) => res.status(201).json(templates.save(TemplateSchema.parse(req.body)))))
-core.patch('/templates/:id', wrap((req, res) => {
-  const t = templates.list().find((x) => x.id === pid(req))
-  if (!t) throw new HttpError(404, 'Template not found')
-  res.json(templates.save({ ...t, name: z.object({ name: z.string().min(1).max(80) }).parse(req.body).name }))
-}))
-core.delete('/templates/:id', wrap((req, res) => { templates.remove(pid(req)); res.json({ ok: true }) }))
 
 // ───────── error handling ─────────
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {

@@ -4,6 +4,7 @@
  * The preview and the export both take their layers from here.
  */
 import { mainTrackId } from './magnet'
+import { shiftKeys } from './effects'
 import type { Clip, Cutout, Project } from './types'
 
 /** extra source seconds cut out on each side, so nudging an item does not need a new cut-out */
@@ -69,7 +70,7 @@ export function subjectSlice(w: SubjectWindow, i: number): Clip | null {
   if (!matte) return null
   const offset = from - m.in
   return {
-    ...m, id: `${m.id}~subject${i}`, start: w.start, duration: w.end - w.start, in: from, cutout: matte, frame: null,
+    ...shiftKeys(m, w.start - m.start), backdrop: null, id: `${m.id}~subject${i}`, start: w.start, duration: w.end - w.start, in: from, cutout: matte, frame: null,
     audio: { ...m.audio, muted: true },
     transitionIn: Math.abs(w.start - m.start) < 0.01 ? m.transitionIn : null,
     transitionOut: Math.abs(w.end - m.start - m.duration) < 0.01 ? m.transitionOut : null,

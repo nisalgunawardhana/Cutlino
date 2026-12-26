@@ -12,6 +12,7 @@ import { planSegments } from './segments'
 import { hardwareEncoder } from './encoders'
 import { maxClipsPerPass } from '../system'
 import { emojiPlacements } from '../../shared/captions'
+import { applyDissolves } from '../../shared/effects'
 import { behindLayers } from '../../shared/behind'
 import { projectDuration } from '../../shared/timeline'
 import { missingSubjects } from '../../shared/behind'
@@ -45,6 +46,8 @@ export function startExport(projectId: string, optsRaw: unknown, projectOverride
       ctx.message('Measuring captions…')
       const W = Math.max(2, Math.round(opts.width / 2) * 2), H = Math.max(2, Math.round(opts.height / 2) * 2)
       const measure = await measureCaptions(effectiveProject(project, opts), { width: W, height: H, burnCaptions: opts.burnCaptions, textScale: emScale }, work, ctx.signal).catch(() => undefined)
+      const extraMeasures: Awaited<ReturnType<typeof measureCaptions>>[] = []
+      for (const track of effectiveProject(project, opts).extraCaptions ?? []) extraMeasures.push(await measureCaptions({ ...project, clips: [], captions: track }, { width: W, height: H, burnCaptions: opts.burnCaptions, textScale: emScale }, work, ctx.signal).catch(() => undefined))
       let loud: Awaited<ReturnType<typeof measureForLoudnorm>>
       if (opts.loudness != null) { ctx.message('Measuring loudness…'); loud = await measureForLoudnorm(effectiveProject(project, opts), opts, work, (mid) => media.get(mid), ctx.signal).catch(() => undefined) }
       const getMedia = (mid: string) => media.get(mid)
@@ -71,7 +74,7 @@ export function startExport(projectId: string, optsRaw: unknown, projectOverride
         rec.encoder = hardware ?? 'software'
         const shown = effectiveProject(project, opts)
         const duration = Math.max(0.1, projectDuration(shown))
-        const pictures = shown.clips.filter((c) => (c.type === 'video' || c.type === 'image' || c.type === 'background') && !shown.tracks.find((t) => t.id === c.trackId)?.hidden)
+        const pictures = applyDissolves(shown.clips).filter((c) => (c.type === 'video' || c.type === 'image' || c.type === 'background' || c.type === 'adjustment') && !shown.tracks.find((t) => t.id === c.trackId)?.hidden)
         const layers = behindLayers(shown, pictures)
         const drawnClips = [...layers.under, ...layers.behind, ...layers.subjects.map((s) => s.clip), ...layers.over]
         // an emoji pops in when it appears, so a pass should not start in the middle of one
@@ -80,19 +83,19 @@ export function startExport(projectId: string, optsRaw: unknown, projectOverride
 
         if (segments.length === 1) {
           ctx.message('Rendering with FFmpeg…')
-          const plan = prepare(planRender(project, opts, work, getMedia, measure, { loudnormMeasured: loud, hardware }))
+          const plan = prepare(planRender(project, opts, work, getMedia, measure, { loudnormMeasured: loud, hardware, extraMeasures }))
           return pass([...plan.args, outName], (s) => report(s / plan.duration, `Rendering ${Math.round(Math.min(0.99, s / plan.duration) * 100)}%`))
         }
 
         ctx.message('Mixing audio…')
-        const audioName = `audio.${ext === 'webm' ? 'webm' : 'm4a'}`
+        const audioName = `audio.${ext === 'mp4' ? 'm4a' : ext}`
         const audio = prepare(planRender(project, opts, work, getMedia, undefined, { audioOnly: true, loudnormMeasured: loud, audioArgs: audioArgs(opts) }))
         if (!(await pass([...audio.args, audioName], () => report(0.02, 'Mixing audio…')))) return false
 
         const parts: string[] = []
         for (const [i, window] of segments.entries()) {
           const part = `part${String(i).padStart(4, '0')}.${ext}`
-          const plan = prepare(planRender(project, opts, work, getMedia, measure, { videoOnly: true, window, hardware }))
+          const plan = prepare(planRender(project, opts, work, getMedia, measure, { videoOnly: true, window, hardware, extraMeasures }))
           const label = `Rendering part ${i + 1} of ${segments.length}`
           ctx.message(label)
           if (!(await pass([...plan.args, part], (s) => report(0.05 + 0.92 * ((window.from + Math.min(s, plan.duration)) / duration), label)))) return false

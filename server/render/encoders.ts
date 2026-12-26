@@ -28,7 +28,7 @@ const found = new Map<string, Promise<HardwareKind | null>>()
 
 /** Listing an encoder is not enough (the driver or chip may be missing), so a few frames are actually encoded. */
 export function hardwareEncoder(codec: ExportOptions['codec']): Promise<HardwareKind | null> {
-  if (codec === 'vp9' || process.env.VIRELLO_HARDWARE === 'off') return Promise.resolve(null)
+  if (codec === 'vp9' || codec === 'prores' || process.env.VIRELLO_HARDWARE === 'off') return Promise.resolve(null)
   let hit = found.get(codec)
   if (!hit) {
     hit = (async () => {

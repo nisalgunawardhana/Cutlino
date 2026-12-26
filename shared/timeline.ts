@@ -1,5 +1,6 @@
 import type { Clip, Project, Track } from './types'
 import { uid } from './types'
+import { shiftKeys } from './effects'
 
 export const EPS = 1e-4
 export const clipEnd = (c: Clip) => c.start + c.duration
@@ -48,7 +49,7 @@ export function splitClipAt(c: Clip, at: number): [Clip, Clip] | null {
   const leftDur = at - c.start
   const left: Clip = { ...c, duration: leftDur, transitionOut: null }
   const right: Clip = {
-    ...c,
+    ...shiftKeys(c, leftDur),
     id: uid('clp'),
     start: at,
     duration: c.duration - leftDur,
@@ -106,4 +107,16 @@ export const fmtTime = (s: number, fps = 30): string => {
   const sec = Math.floor(s % 60)
   const f = Math.floor((s - Math.floor(s)) * fps)
   return `${sign}${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}:${String(f).padStart(2, '0')}`
+}
+
+/** True when the sound of this video clip already sits on an audio track, lined up with it. */
+export function hasDetachedAudio(p: Pick<Project, 'clips'>, c: Project['clips'][number]): boolean {
+  return c.audio.muted && p.clips.some((a) => a.type === 'audio' && a.mediaId === c.mediaId && Math.abs(a.start - c.start) < 0.05 && Math.abs(a.in - c.in) < 0.05)
+}
+
+/** True when this clip moves together with the other half (picture or sound) of the same footage. */
+export function isLinkedAV(p: Pick<Project, 'clips'>, c: Project['clips'][number]): boolean {
+  if (!c.group || (c.type !== 'video' && c.type !== 'audio')) return false
+  const other = c.type === 'video' ? 'audio' : 'video'
+  return p.clips.some((o) => o.group === c.group && o.type === other && o.mediaId === c.mediaId)
 }
