@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { cueWords, cuesToPages, graphemeLength, hasSinhala, mergeCues, normaliseCues, parseSubtitles, splitCue, toSRT, toVTT } from '../shared/captions'
 import { buildAss } from '../server/render/ass'
 import { CAPTION_PRESETS } from '../shared/presets'
+import { retimeCue } from '../shared/captions'
 import { emptyProject } from '../shared/types'
 
 const SI = 'ආයුබෝවන් මම ඔබට සුබ පැතුම් එවනවා'
@@ -54,5 +55,12 @@ describe('ASS burn-in', () => {
   })
   it('returns null when there is nothing to draw', () => {
     expect(buildAss(emptyProject('t'), { width: 1920, height: 1080, burnCaptions: true })).toBeNull()
+  })
+})
+
+describe('retiming a cue', () => {
+  it('scales word timings with the cue', () => {
+    const cue = retimeCue({ id: 'c', start: 2, end: 4, text: 'a b', words: [{ text: 'a', start: 2, end: 3 }, { text: 'b', start: 3, end: 4 }] }, 10, 14)
+    expect(cue.words!.map((w) => [w.start, w.end])).toEqual([[10, 12], [12, 14]])
   })
 })

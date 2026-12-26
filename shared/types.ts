@@ -217,6 +217,10 @@ export const ClipSchema = z.object({
   layout: ClipLayoutSchema.nullish(),
   /** drawn over captions and text, which otherwise sit above every picture */
   onTop: z.boolean().optional(),
+  /** drawn behind the person in the main video; outline = sticker edge around them, px at 1080p */
+  behind: z.object({ outline: z.number().min(0).max(40), color: z.string() }).nullish(),
+  /** cut-out of the person, used only to redraw them over `behind` items (the clip keeps its background) */
+  subject: CutoutSchema.nullish(),
   /** Clips sharing a group id move together (e.g. video + detached/linked audio). */
   group: z.string().nullable(),
 })
@@ -292,6 +296,8 @@ export const CaptionStyleSchema = z.object({
   boxRadius: z.number().min(0).max(120).optional(),
   /** Emoji stickers (Cue.emoji): shown unless false; size = multiple of the caption font size. */
   showEmoji: z.boolean().optional(), emojiScale: z.number().min(0.6).max(4).optional(),
+  /** “Behind me”: captions are drawn behind the person in the main video (outline = sticker edge around them, px at 1080p). */
+  behind: z.object({ outline: z.number().min(0).max(40), color: z.string() }).optional(),
 })
 export type CaptionStyle = z.infer<typeof CaptionStyleSchema>
 

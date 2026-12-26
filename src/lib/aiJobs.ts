@@ -2,6 +2,7 @@ import type { Clip, Cue, Cutout, MediaAsset, Project } from '@shared/types'
 import { defaultCaptionStyle } from '@shared/presets'
 import { clipEnd, clipsOnTrack, wouldOverlap } from '@shared/timeline'
 import type { Command, JobCommand } from '@shared/commands'
+import { missingSubjects } from '@shared/behind'
 import { api, type JobInfo } from '../api'
 import { useEditor } from '../store/editor'
 import { uid } from '@shared/types'
@@ -52,6 +53,37 @@ export async function generateCaptions(opts: { language: string; provider: strin
   })
   st().toast('success', `Created ${r.cues.length} caption${r.cues.length === 1 ? '' : 's'}${r.note ? ` — ${r.note}` : ''}`)
   return r
+}
+
+// ───────────────── behind me ─────────────────
+let cutting: Promise<number> | null = null
+/** cut-outs made this session, so undo or switching off and on never repeats the work */
+const made = new Map<string, Cutout[]>()
+export const forgetCutouts = () => made.clear()
+/** Cuts the person out wherever an item is set behind them and no cut-out covers that stretch yet. */
+export function cutOutSubjects(): Promise<number> {
+  cutting ??= (async () => {
+    const needs = missingSubjects(project())
+    for (const n of needs) {
+      const mediaId = project().clips.find((c) => c.id === n.clipId)?.mediaId
+      if (!mediaId) continue
+      let cutout = made.get(mediaId)?.find((m) => n.from >= m.from - 0.05 && n.to <= m.to + 0.05)
+      if (!cutout) {
+        const r = await run<{ cutout: Cutout; media: MediaAsset[] }>(() => api.ai.removeBackground({ project: project(), clipId: n.clipId, range: { from: n.from, to: n.to } }))
+        st().upsertMedia(r.media)
+        cutout = r.cutout
+        made.set(mediaId, [cutout, ...(made.get(mediaId) ?? [])])
+      }
+      const found = cutout
+      // the clip may have been split while the job ran: every piece of the same source inside the range can use it
+      st().mutate((p) => ({
+        ...p,
+        clips: p.clips.map((c) => (c.id === n.clipId || (c.mediaId === mediaId && c.type === 'video' && c.in >= found.from - 0.05 && c.in + c.duration * c.speed <= found.to + 0.05) ? { ...c, subject: found } : c)),
+      }), { history: false }) // not an edit of its own: undo must not throw the cut-out away
+    }
+    return needs.length
+  })().finally(() => { cutting = null })
+  return cutting
 }
 
 // ───────────────── background ─────────────────

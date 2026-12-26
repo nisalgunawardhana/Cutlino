@@ -38,7 +38,7 @@ Pure actions (applied instantly)
  add_transition {target, type:"fade"|"slide-left"|"slide-right"|"slide-up"|"slide-down"|"zoom", duration, edge:"in"|"out"}
  set_format {platform?: one of PLATFORM ids, width?, height?, fps?}
  cut_ranges {ranges:[{start,end}], ripple?}   keep_ranges {ranges:[{start,end}]}
- set_caption_style {preset?: one of CAPTION_PRESETS ids, settings?:{font,size,weight,color,highlightColor,keywordColor,keywordScale 1..1.6,outlineColor,outlineWidth,box,boxColor,boxOpacity,boxRadius,boxPadding,positionY,maxWordsPerLine,animation,showEmoji,emojiScale}}  (needs existing captions; boxes have rounded corners)
+ set_caption_style {preset?: one of CAPTION_PRESETS ids, settings?:{font,size,weight,color,highlightColor,keywordColor,keywordScale 1..1.6,outlineColor,outlineWidth,box,boxColor,boxOpacity,boxRadius,boxPadding,positionY,maxWordsPerLine,animation,showEmoji,emojiScale,behind:{outline,color} (captions behind the speaker)}}  (needs existing captions; boxes have rounded corners)
  set_blur {target, blur 0..1}
  add_layer {preset?: one of LAYER_PRESETS ids, settings?:{from,to,angle,fromAlpha,toAlpha,stop,shape:"linear"|"radial",cx,cy,radius,blend:"normal"|"multiply"|"screen"|"overlay"|"softlight"|"hardlight"|"lighten"|"darken"|"addition"|"exclusion",opacity}, start?, duration?}   (translucent gradient / colour wash over the video, below text; e.g. bottom-shade for readable captions)
  set_layer {target: clipId, settings}

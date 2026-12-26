@@ -20,6 +20,8 @@ const assets = [
   ['fonts/BowlbyOne-Regular.ttf', `${GF}/bowlbyone/BowlbyOne-Regular.ttf`, false],
   ['fonts/PermanentMarker-Regular.ttf', 'https://github.com/google/fonts/raw/main/apache/permanentmarker/PermanentMarker-Regular.ttf', false],
   ['fonts/Pacifico-Regular.ttf', `${GF}/pacifico/Pacifico-Regular.ttf`, false],
+  // Robust Video Matting (GPL-3.0): background removal and “Behind me”; MODNet below is the fallback
+  ['models/rvm.onnx', 'https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/rvm_mobilenetv3_fp32.onnx', false],
   ['models/modnet.onnx', 'https://huggingface.co/Xenova/modnet/resolve/main/onnx/model.onnx', false],
   ['models/yolov10n.onnx', 'https://huggingface.co/onnx-community/yolov10n/resolve/main/onnx/model.onnx', false],
   // face detector for “follow the speaker’s face” (OpenCV Zoo YuNet, MIT licence, 230 KB)

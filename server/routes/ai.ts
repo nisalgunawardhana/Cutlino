@@ -1,18 +1,19 @@
 import { Router } from 'express'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { nanoid } from 'nanoid'
 import { z } from 'zod'
 import { ProjectSchema, type Cutout, type Project } from '../../shared/types'
 import { clipEnd } from '../../shared/timeline'
 import { LIMITS, TMP_DIR, env } from '../config'
-import { submitJob } from '../jobs'
+import { getJob, submitJob } from '../jobs'
 import { ingestFile } from '../media'
-import { HttpError, media as mediaStore } from '../store'
+import { HttpError, media as mediaStore, mediaDir } from '../store'
 import { PROVIDERS, transcribeProject } from '../ai/transcribe'
 import { runAssistant } from '../ai/assistant'
 import { geminiImage } from '../ai/gemini'
-import { removeBackground } from '../vision/bgremove'
+import { mattingAvailable, removeBackground } from '../vision/bgremove'
+import { findCutout } from '../vision/cutcache'
 import { detectFrames, trackMainSubject } from '../vision/detect'
 import { detectFaces, faceModelAvailable } from '../vision/face'
 import { autoEnhance, detectScenes, detectSilence } from '../vision/analysis'
@@ -56,25 +57,40 @@ ai.post('/transcribe', wrap((req, res) => {
 }))
 
 // ───────── background removal ─────────
+/** cut-outs being made, so a reloaded page joins the running job instead of starting a second one */
+const cutting: { mediaId: string; from: number; to: number; jobId: string }[] = []
 ai.post('/remove-background', wrap((req, res) => {
-  limit(`bg:${req.ip}`, 20)
-  if (!modelAvailable('modnet.onnx')) throw new HttpError(503, 'Segmentation model missing. Run `npm run setup`.')
-  const b = Body.extend({ clipId: z.string() }).parse(req.body)
-  const { clip, media, src, from, span } = videoSource(b.project, b.clipId)
+  if (!mattingAvailable()) throw new HttpError(503, 'Segmentation model missing. Run `npm run setup`.')
+  const b = Body.extend({ clipId: z.string(), range: z.object({ from: z.number().min(0), to: z.number() }).optional() }).parse(req.body)
+  const source = videoSource(b.project, b.clipId)
+  const { clip, media, src } = source
+  const from = b.range?.from ?? source.from, span = b.range ? b.range.to - b.range.from : source.span
+  if (span <= 0) throw new HttpError(400, 'Nothing to cut out')
   if (span > LIMITS.maxBackgroundRemovalSeconds) throw new HttpError(400, `Background removal is limited to ${LIMITS.maxBackgroundRemovalSeconds}s per clip. Split the clip first.`)
-  const fps = Math.min(60, Math.max(12, Math.round(media.fps || 30)))
-  const job = submitJob('bgremove', `Remove background · ${clip.name}`, async (ctx) => {
+  const label = `Remove background · ${clip.name}`
+  const saved = findCutout(media.id, from, from + span, modelAvailable('rvm.onnx') ? 'RVM' : 'MODNet')
+  if (saved) return void res.status(202).json({ job: submitJob('bgremove', label, async () => saved) })
+  const same = cutting.find((c) => c.mediaId === media.id && from >= c.from - 0.05 && from + span <= c.to + 0.05 && ['queued', 'running'].includes(getJob(c.jobId)?.status ?? ''))
+  if (same) return void res.status(202).json({ job: getJob(same.jobId) })
+  limit(`bg:${req.ip}`, 20) // only real work counts
+  const fps = Math.min(30, Math.max(12, Math.round(media.fps || 30)))
+  // the proxy (≤720p) is plenty for matting and decodes far faster than a 4K original
+  const proxy = media.proxyUrl && !media.meta?.alpha ? resolve(mediaDir(media.id), 'proxy.mp4') : null
+  const input = proxy && existsSync(proxy) ? { src: proxy, srcW: media.width, srcH: media.height } : { src, srcW: media.width, srcH: media.height }
+  const job = submitJob('bgremove', label, async (ctx) => {
     const dir = resolve(TMP_DIR, `bg_${nanoid(6)}`)
     mkdirSync(dir, { recursive: true })
     try {
-      const r = await removeBackground({ src, from, span, fps, srcW: media.width, srcH: media.height, hasAudio: media.hasAudio, outDir: dir, signal: ctx.signal, onProgress: ctx.progress })
+      const r = await removeBackground({ ...input, from, span, fps, hasAudio: media.hasAudio, outDir: dir, signal: ctx.signal, onProgress: ctx.progress })
       ctx.progress(0.99, 'Saving…')
       const preview = await ingestFile(r.previewPath, `${media.name} · cutout.webm`, 'video/webm', { parentId: media.id, meta: { cutout: true, proxyStatus: 'none' } })
       const matte = await ingestFile(r.mattePath, `${media.name} · matte.mp4`, 'video/mp4', { parentId: media.id, kindOverride: 'matte', meta: { proxyStatus: 'none' } })
       const cutout: Cutout = { previewMediaId: preview.id, matteMediaId: matte.id, from, to: from + span, model: r.model }
-      return { cutout, media: [preview, matte] }
+      const recorded = mediaStore.update(matte.id, { meta: { ...matte.meta, cutout } }) ?? matte
+      return { cutout, media: [preview, recorded] }
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
+  cutting.push({ mediaId: media.id, from, to: from + span, jobId: job.id })
   res.status(202).json({ job })
 }))
 

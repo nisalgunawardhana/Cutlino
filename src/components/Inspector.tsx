@@ -7,7 +7,11 @@ import { MIN_KEEP } from '@shared/crop'
 import { mainTrackId } from '@shared/magnet'
 import { arrangeClip, type Arrange } from '@shared/stack'
 import type { LayoutKind } from '@shared/layout'
+import { isBehind, missingSubjects, subjectWindows } from '@shared/behind'
+import { redoCutout } from '../lib/autoCutout'
+import { CutStatus } from './CutStatus'
 import { useEditor } from '../store/editor'
+import { AlignGrid } from './PositionMenu'
 import { ColorField, NumberInput, Section, Select, Slider, Toggle } from './ui'
 
 const txn = { onStart: () => useEditor.getState().beginTxn(), onEnd: () => useEditor.getState().endTxn() }
@@ -78,6 +82,7 @@ const ClipInspector: React.FC<{ clip: Clip }> = ({ clip: c }) => {
         <div className="row"><button className="btn sm" onClick={() => useEditor.getState().splitAtPlayhead()}>Split</button><button className="btn sm" onClick={() => d({ action: 'duplicate', target: c.id })}>Duplicate</button><button className="btn sm danger" onClick={() => { d({ action: 'delete', target: c.id, ripple: useEditor.getState().ripple }); useEditor.getState().select([]) }}>Delete</button></div>
       </Section>
 
+      {visual && <BehindSection clip={c} />}
       {(c.type === 'video' || c.type === 'image') && <ScreenSection clip={c} />}
       {c.type === 'text' && c.text && <TextSection clip={c} />}
       {c.type === 'background' && c.background && (
@@ -97,8 +102,7 @@ const ClipInspector: React.FC<{ clip: Clip }> = ({ clip: c }) => {
         <Section title="Transform" actions={<button className="btn sm ghost" onClick={() => d({ action: 'set_transform', target: c.id, settings: { x: 0, y: 0, scale: 1, rotation: 0, flipH: false, flipV: false, opacity: 1, crop: { l: 0, t: 0, r: 0, b: 0 } } })}>Reset</button>}>
           <Select label="Fit" value={tr.fit} options={[{ value: 'contain', label: 'Fit (letterbox)' }, { value: 'cover', label: 'Fill (crop to frame)' }, { value: 'fill', label: 'Stretch' }]} onChange={(v) => setT({ fit: v as any })} />
           <Slider label="Scale" value={tr.scale} min={0.1} max={4} step={0.01} def={1} onChange={(v) => setT({ scale: v })} {...txn} />
-          <Slider label="Position X" value={tr.x} min={-1} max={1} step={0.005} def={0} onChange={(v) => setT({ x: v })} {...txn} />
-          <Slider label="Position Y" value={tr.y} min={-1} max={1} step={0.005} def={0} onChange={(v) => setT({ y: v })} {...txn} />
+          <div className="pos-inline"><AlignGrid /></div>
           <Slider label="Rotation" value={tr.rotation} min={-180} max={180} step={0.5} def={0} onChange={(v) => setT({ rotation: v })} {...txn} unit="°" />
           <Slider label="Opacity" value={tr.opacity} min={0} max={1} step={0.01} def={1} onChange={(v) => setT({ opacity: v })} {...txn} />
           <div className="row"><button className={`btn sm ${tr.flipH ? 'active' : ''}`} onClick={() => setT({ flipH: !tr.flipH })}>Flip H</button><button className={`btn sm ${tr.flipV ? 'active' : ''}`} onClick={() => setT({ flipV: !tr.flipV })}>Flip V</button>
@@ -113,8 +117,7 @@ const ClipInspector: React.FC<{ clip: Clip }> = ({ clip: c }) => {
       )}
       {c.type === 'text' && (
         <Section title="Position">
-          <Slider label="X" value={tr.x} min={-0.5} max={0.5} step={0.005} onChange={(v) => setT({ x: v })} {...txn} />
-          <Slider label="Y" value={tr.y} min={-0.5} max={0.5} step={0.005} onChange={(v) => setT({ y: v })} {...txn} />
+          <div className="pos-inline"><AlignGrid /></div>
           <Slider label="Scale" value={tr.scale} min={0.2} max={4} step={0.01} def={1} onChange={(v) => setT({ scale: v })} {...txn} />
           <Slider label="Rotation" value={tr.rotation} min={-180} max={180} step={0.5} def={0} onChange={(v) => setT({ rotation: v })} {...txn} unit="°" />
           <Slider label="Opacity" value={tr.opacity} min={0} max={1} step={0.01} def={1} onChange={(v) => setT({ opacity: v })} {...txn} />
@@ -160,6 +163,35 @@ const ClipInspector: React.FC<{ clip: Clip }> = ({ clip: c }) => {
         </Section>
       )}
     </>
+  )
+}
+
+const BehindSection: React.FC<{ clip: Clip }> = ({ clip: c }) => {
+  const project = useEditor((s) => s.project!)
+  if (c.trackId === mainTrackId(project)) return null
+  const patch = (x: Partial<Clip>) => useEditor.getState().mutate((p) => ({ ...p, clips: p.clips.map((y) => (y.id === c.id ? { ...y, ...x } : y)) }))
+  const on = !!c.behind
+  const windows = isBehind(project, c) ? subjectWindows(project).filter((w) => w.start < c.start + c.duration && w.end > c.start) : []
+  const missing = windows.length > 0 && missingSubjects(project).some((n) => windows.some((w) => w.clip.id === n.clipId))
+  const big = () => {
+    const t = c.text!
+    useEditor.getState().mutate((p) => ({ ...p, clips: p.clips.map((y) => (y.id === c.id ? {
+      ...y, transform: { ...y.transform, x: 0, y: -0.22, scale: 1 },
+      text: { ...t, style: { ...t.style, font: 'Anton', size: 320, weight: 400, color: '#ffd60a', uppercase: true, box: false, lineSpacing: 1.05, align: 'center' } },
+    } : y)) }))
+  }
+  return (
+    <Section title="Behind me">
+      <Toggle label="Behind me" on={on} onChange={(v) => { patch(v ? { behind: { outline: 8, color: '#ffffff' }, onTop: false } : { behind: null }) }} />
+      {on && <>
+        {!windows.length && <div className="faint" style={{ fontSize: 11 }}>No main video plays while this item is on screen, so there is nobody to put it behind.</div>}
+        <CutStatus />
+        {windows.length > 0 && !missing && <button className="btn sm" title="Cuts you out again with the latest model" onClick={redoCutout}>Redo cut-out</button>}
+        <Slider label="White outline" value={c.behind!.outline} min={0} max={30} step={1} def={8} onChange={(outline) => patch({ behind: { ...c.behind!, outline } })} onStart={() => useEditor.getState().beginTxn()} onEnd={() => useEditor.getState().endTxn()} />
+        <ColorField label="Outline colour" value={c.behind!.color} onChange={(color) => patch({ behind: { ...c.behind!, color } })} />
+      </>}
+      {c.type === 'text' && <button className="btn sm" onClick={big}>Big headline style</button>}
+    </Section>
   )
 }
 

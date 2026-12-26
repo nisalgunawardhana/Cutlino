@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react'
 
-export const Slider: React.FC<{ label: string; value: number; min: number; max: number; step?: number; def?: number; onChange: (v: number) => void; onStart?: () => void; onEnd?: () => void; unit?: string; digits?: number }> = ({
-  label, value, min, max, step = 0.01, def = 0, onChange, onStart, onEnd, unit, digits,
+export const Slider: React.FC<{ label: string; value: number; min: number; max: number; step?: number; def?: number; onChange: (v: number) => void; onStart?: () => void; onEnd?: () => void; unit?: string; digits?: number; /** CSS background showing what the slider does */ track?: string }> = ({
+  label, value, min, max, step = 0.01, def = 0, onChange, onStart, onEnd, unit, digits, track,
 }) => {
   const d = digits ?? (step >= 1 ? 0 : step >= 0.1 ? 1 : 2)
   return (
     <div className="field">
       <span className="label" title={`${label} (double-click to reset)`} onDoubleClick={() => onChange(def)}>{label}</span>
-      <input type="range" min={min} max={max} step={step} value={value} onPointerDown={onStart} onPointerUp={onEnd}
+      <input type="range" style={track ? { ['--track' as string]: track } : undefined} min={min} max={max} step={step} value={value} onPointerDown={onStart} onPointerUp={onEnd}
         onChange={(e) => onChange(+e.target.value)} onDoubleClick={() => onChange(def)} />
       <NumberInput value={value} min={min} max={max} step={step} digits={d} onChange={onChange} unit={unit} />
     </div>
@@ -33,6 +33,16 @@ export const NumberInput: React.FC<{ value: number; onChange: (v: number) => voi
 
 export const Section: React.FC<{ title: string; actions?: React.ReactNode; children: React.ReactNode }> = ({ title, actions, children }) => (
   <div className="section"><h3><span>{title}</span>{actions}</h3><div className="col" style={{ gap: 6 }}>{children}</div></div>
+)
+
+/** A section that folds away, so long panels stay easy to scan. `changed` marks it with a dot and offers `onReset`. */
+export const Group: React.FC<{ title: string; open?: boolean; changed?: boolean; onReset?: () => void; children: React.ReactNode }> = ({ title, open, changed, onReset, children }) => (
+  <details className="cap-group" open={open}>
+    <summary>{title}{changed && <i className="group-dot" title="Changed" />}
+      {changed && onReset && <button className="group-reset" onClick={(e) => { e.preventDefault(); onReset() }}>Reset</button>}
+    </summary>
+    <div className="col" style={{ gap: 6 }}>{children}</div>
+  </details>
 )
 
 export const Toggle: React.FC<{ on: boolean; onChange: (v: boolean) => void; label?: string }> = ({ on, onChange, label }) => (

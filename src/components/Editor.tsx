@@ -15,6 +15,7 @@ import { ViralPanel } from './ViralPanel'
 import { LayersPanel } from './LayersPanel'
 import { TemplatesPanel } from './TemplatesPanel'
 import { Modal } from './ui'
+import { useAutoCutout } from '../lib/autoCutout'
 import { RenderPill, useRenderQueue } from './RenderQueue'
 import { api } from '../api'
 import * as Ic from './icons'
@@ -24,7 +25,6 @@ const RAIL: { id: Workspace; label: string; icon: React.FC<{ size?: number }> }[
   { id: 'text', label: 'Text', icon: Ic.Type },
   { id: 'captions', label: 'Captions', icon: Ic.Captions },
   { id: 'color', label: 'Color', icon: Ic.Palette },
-  { id: 'light', label: 'Light', icon: Ic.Sun },
   { id: 'audio', label: 'Audio', icon: Ic.Music },
   { id: 'layers', label: 'Layers', icon: Ic.Layers },
   { id: 'viral', label: 'Viral', icon: Ic.Wand },
@@ -42,6 +42,7 @@ export const Editor: React.FC<{ projectId: string }> = ({ projectId }) => {
   useAutosave()
   useShortcuts()
   useRenderQueue()
+  useAutoCutout()
   const [help, setHelp] = useState(false)
 
   useEffect(() => { load(projectId); return () => useEditor.getState().unload() }, [projectId, load])
@@ -79,8 +80,7 @@ function renderWorkspace(w: Workspace) {
     case 'media': return <MediaPanel />
     case 'text': return <TextPanel />
     case 'captions': return <CaptionsPanel />
-    case 'color': return <ColorPanel mode="color" />
-    case 'light': return <ColorPanel mode="light" />
+    case 'color': return <ColorPanel />
     case 'audio': return <AudioPanel />
     case 'layers': return <LayersPanel />
     case 'viral': return <ViralPanel />

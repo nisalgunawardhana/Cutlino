@@ -200,7 +200,7 @@ const BackgroundTool: React.FC<{ clip?: Clip; busy: string | null; wrap: (l: str
   return (
     <Section title="Background removal studio">
       {!modelOk && <div className="note warn">Segmentation model not installed — run <span className="kbd">npm run setup</span>.</div>}
-      <div className="faint" style={{ fontSize: 11.5 }}>Real AI matting (MODNet) with temporal smoothing. Processes the clip’s trimmed range; export composites the original footage with the matte.</div>
+      <div className="faint" style={{ fontSize: 11.5 }}>Real AI video matting that follows the person. Processes the clip’s trimmed range; export composites the original footage with the matte.</div>
       <div className="row">
         <button className="btn" disabled={!clip || !!busy || !modelOk} onClick={() => wrap('bg', async () => { await removeBackground(clip!.id); useEditor.getState().toast('success', 'Background removed') })}><Ic.Layers size={14} />{busy === 'bg' ? 'Removing…' : clip?.cutout ? 'Re-run removal' : 'Remove background'}</button>
         {clip?.cutout && <button className="btn sm ghost" onClick={() => useEditor.getState().dispatch({ action: 'set_cutout', target: clip.id, cutout: null })}>Restore</button>}

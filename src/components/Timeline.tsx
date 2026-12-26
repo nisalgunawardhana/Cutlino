@@ -10,6 +10,9 @@ const HEAD_W = 148
 const TRACK_H = 46
 const MIN_CLIP_DUR = 0.1
 
+import { retimeCue } from '@shared/captions'
+import type { Cue } from '@shared/types'
+
 export const MEDIA_DRAG_TYPE = 'application/x-virello-media'
 const LAYER_DRAG_TYPE = 'application/x-virello-layer'
 
@@ -364,7 +367,7 @@ export const Timeline: React.FC = () => {
               <div className="cue-lane" style={{ width: contentW }}>
                 {project.captions.cues.map((q) => (
                   <div key={q.id} className={`cue ${selectedCue === q.id ? 'selected' : ''}`} style={{ left: q.start * pps, width: Math.max(4, (q.end - q.start) * pps) }}
-                    onPointerDown={(e) => { e.stopPropagation(); useEditor.setState({ selectedCue: q.id, workspace: 'captions' }); st().seek(q.start) }} title={q.text}>{q.text}</div>
+                    onPointerDown={(e) => startCueDrag(e, q, pps)} title={`${q.text}\nDrag to move · drag an edge to trim`}><i className="edge l" data-edge="l" />{q.text}<i className="edge r" data-edge="r" /></div>
                 ))}
               </div>
             </div>
@@ -380,6 +383,37 @@ export const Timeline: React.FC = () => {
       </div>
     </>
   )
+}
+
+/** Drag a caption to move it, or an edge to change when it starts or ends. It stops at its neighbours. */
+function startCueDrag(e: React.PointerEvent, q: Cue, pps: number) {
+  e.stopPropagation()
+  if (e.button !== 0) return
+  const s = useEditor.getState()
+  useEditor.setState({ selectedCue: q.id, workspace: 'captions' })
+  s.seek(q.start)
+  const edge = (e.target as HTMLElement).dataset.edge
+  const others = s.project!.captions!.cues.filter((c) => c.id !== q.id)
+  const min = Math.max(0, ...others.filter((c) => c.start < q.start).map((c) => c.end))
+  const max = Math.min(Infinity, ...others.filter((c) => c.start >= q.start).map((c) => c.start))
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+  const x0 = e.clientX
+  let moved = false
+  const onMove = (ev: PointerEvent) => {
+    if (!moved && Math.abs(ev.clientX - x0) < 3) return
+    if (!moved) { moved = true; s.beginTxn() }
+    const d = (ev.clientX - x0) / pps
+    let start = q.start, end = q.end
+    if (edge === 'l') start = clamp(q.start + d, min, q.end - 0.1)
+    else if (edge === 'r') end = clamp(q.end + d, q.start + 0.1, max)
+    else { const len = q.end - q.start; start = clamp(q.start + d, min, Math.max(min, max - len)); end = start + len }
+    s.mutate((p) => (p.captions ? { ...p, captions: { ...p.captions, cues: p.captions.cues.map((c) => (c.id === q.id ? retimeCue(q, start, end) : c)) } } : p), { history: false })
+  }
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp)
+    if (moved) s.endTxn()
+  }
+  window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp)
 }
 
 const Playhead: React.FC<{ pps: number }> = ({ pps }) => {

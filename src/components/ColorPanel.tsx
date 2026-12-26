@@ -1,83 +1,79 @@
 import React, { useMemo, useRef, useState } from 'react'
 import { defaultGrade, type Clip, type ColorGrade, type Point } from '@shared/types'
-import { COLOR_PRESETS, LIGHTING_PRESETS } from '@shared/presets'
 import { monotoneCurve } from '@shared/grade'
 import { clipEnd } from '@shared/timeline'
 import { api } from '../api'
 import { useEditor } from '../store/editor'
-import { Section, Slider, Select, Toggle } from './ui'
+import { Group, Section, Slider, Select, Toggle } from './ui'
+import { LookStage, LookTemplates } from './LookTemplates'
+import { mainTrackId } from '@shared/magnet'
 import { matchLookToReference } from '../lib/aiJobs'
 import * as Ic from './icons'
 
 const txn = { onStart: () => useEditor.getState().beginTxn(), onEnd: () => useEditor.getState().endTxn() }
 
+/** The selected pictures; with none selected, the main video under the playhead — so the panel always has something to work on. */
 function useTargets() {
   const project = useEditor((s) => s.project)!
   const selection = useEditor((s) => s.selection)
-  const clips = selection.map((id) => project.clips.find((c) => c.id === id)).filter((c): c is Clip => !!c && (c.type === 'video' || c.type === 'image'))
+  const picture = (c: Clip | undefined): c is Clip => !!c && (c.type === 'video' || c.type === 'image')
+  const selected = selection.map((id) => project.clips.find((c) => c.id === id)).filter(picture)
+  const under = useEditor((s) => {
+    const main = mainTrackId(project)
+    return project.clips.find((c) => c.trackId === main && picture(c) && s.playhead >= c.start && s.playhead < clipEnd(c))?.id
+  })
+  const fallback = project.clips.find((c) => c.id === under) ?? project.clips.find((c) => c.trackId === mainTrackId(project) && picture(c))
+  const clips = selected.length ? selected : fallback ? [fallback] : []
   return { project, clips, ids: clips.map((c) => c.id) }
 }
 
-export const ColorPanel: React.FC<{ mode: 'color' | 'light' }> = ({ mode }) => {
+type Tab = 'templates' | 'adjust' | 'ai'
+
+const TABS: [Tab, string][] = [['templates', 'Templates'], ['adjust', 'Basic edit'], ['ai', 'AI tools']]
+
+export const ColorPanel: React.FC = () => {
   const { project, clips, ids } = useTargets()
   const compare = useEditor((s) => s.compare)
-  const [tab, setTab] = useState<'basic' | 'curves' | 'wheels' | 'presets'>('presets')
+  const [tab, setTab] = useState<Tab>('templates')
+  const [hover, setHover] = useState<string | null>(null)
+  const [strength, setStrength] = useState(0.9)
   const d = useEditor((s) => s.dispatch)
   const g = clips[0]?.grade ?? defaultGrade()
   const set = (settings: Partial<ColorGrade>) => d({ action: 'adjust_color', target: ids, settings: { ...settings, preset: settings.preset ?? g.preset } })
-  const allVideo = project.clips.filter((c) => c.type === 'video' || c.type === 'image').map((c) => c.id)
-
+  const all = project.clips.filter((c) => c.type === 'video' || c.type === 'image').map((c) => c.id)
   return (
     <>
       <div className="panel-head">
-        <h2>{mode === 'color' ? 'Color grading' : 'Lighting studio'}</h2>
+        <h2>Color &amp; light</h2>
         <div className="row" style={{ gap: 4 }}>
-          <button className="btn sm" title="Hold to see the original" onPointerDown={() => useEditor.setState({ compare: true })} onPointerUp={() => useEditor.setState({ compare: false })} onPointerLeave={() => compare && useEditor.setState({ compare: false })}>Compare</button>
+          <button className="btn sm" title="Hold to see the original on the preview" onPointerDown={() => useEditor.setState({ compare: true })} onPointerUp={() => useEditor.setState({ compare: false })} onPointerLeave={() => compare && useEditor.setState({ compare: false })}>Compare</button>
           <button className="btn sm ghost" disabled={!ids.length} onClick={() => d({ action: 'reset_color', target: ids })}>Reset</button>
         </div>
       </div>
-      {mode === 'color' && <div className="tabs">{(['presets', 'basic', 'curves', 'wheels'] as const).map((t) => <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>)}</div>}
-      <div className="panel-body">
-        {clips.length === 0 ? (
-          <div className="col">
-            <div className="empty">Select a video or image clip on the timeline to grade it.</div>
-            {allVideo.length > 0 && <button className="btn" onClick={() => useEditor.getState().select(allVideo)}>Select all video clips</button>}
-          </div>
-        ) : (
-          <>
-            <div className="faint" style={{ marginBottom: 10 }}>Editing {clips.length === 1 ? <b style={{ color: 'var(--text)' }}>{clips[0].name}</b> : `${clips.length} clips`}{clips.length > 1 && ' (showing first clip’s values)'}</div>
-            {mode === 'color' ? (
-              <>
-                {tab === 'presets' && <Presets g={g} ids={ids} set={set} />}
-                {tab === 'basic' && <Basic g={g} set={set} />}
-                {tab === 'curves' && <Curves g={g} set={set} />}
-                {tab === 'wheels' && <Wheels g={g} set={set} />}
-                {tab === 'presets' && <AutoEnhance clips={clips} />}
-                <Section title="LUT (.cube)"><Lut g={g} set={set} /></Section>
-              </>
-            ) : <Lighting clips={clips} g={g} set={set} />}
-          </>
-        )}
+      <div className="tabs cap-tabs">{TABS.map(([t, label]) => <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{label}</button>)}</div>
+      <div className="panel-body cap-panel">
+        {clips.length > 0 && <div className="look-target">
+          <span>Applies to <b>{clips.length === 1 ? clips[0].name : `${clips.length} clips`}</b></span>
+          {all.length > clips.length && <button className="btn ghost sm" onClick={() => useEditor.getState().select(all)}>All {all.length} clips</button>}
+        </div>}
+        {tab === 'templates' && <>
+          <LookStage clip={clips[0]} strength={strength} hover={hover} />
+          <LookTemplates clip={clips[0]} ids={ids} strength={strength} onStrength={setStrength} onHover={setHover} />
+        </>}
+        {tab !== 'templates' && !clips.length && <div className="empty">Add a video or image to the timeline first.</div>}
+        {tab === 'adjust' && clips.length > 0 && <>
+          <Basic g={g} set={set} />
+          <Group title="Curves" changed={Object.values(g.curves).some((c) => c.length)} onReset={() => set({ curves: defaultGrade().curves })}><Curves g={g} set={set} ids={ids} /></Group>
+          <Group title="Colour wheels" changed={JSON.stringify(g.wheels) !== JSON.stringify(defaultGrade().wheels)} onReset={() => set({ wheels: defaultGrade().wheels })}><Wheels g={g} set={set} /></Group>
+          <Group title="LUT (.cube)" changed={!!g.lut} onReset={() => set({ lut: null })}><Lut g={g} set={set} /></Group>
+          <Group title="Subject & background"><Separation clips={clips} /></Group>
+        </>}
+        {tab === 'ai' && clips.length > 0 && <>
+          <AutoEnhance clips={clips} />
+          <MatchLook ids={ids} />
+          <StudioQuality g={g} ids={ids} />
+        </>}
       </div>
-    </>
-  )
-}
-
-// ───────────────── presets ─────────────────
-const Presets: React.FC<{ g: ColorGrade; ids: string[]; set: (s: Partial<ColorGrade>) => void }> = ({ g, ids }) => {
-  const d = useEditor((s) => s.dispatch)
-  return (
-    <>
-    <StudioQuality g={g} ids={ids} />
-    <MatchLook ids={ids} />
-    <Section title="Looks">
-      <div className="preset-grid">
-        {COLOR_PRESETS.map((p) => (
-          <button key={p.id} className={`preset ${g.preset === p.id ? 'active' : ''}`} onClick={() => d({ action: 'apply_preset', target: ids, preset: p.id })}><b>{p.label}</b><span>{p.description}</span></button>
-        ))}
-      </div>
-      <div className="faint" style={{ fontSize: 11 }}>Presets set real grade parameters (matrix, tone curves, vignette) — refine them in Basic / Curves / Wheels.</div>
-    </Section>
     </>
   )
 }
@@ -90,7 +86,7 @@ const StudioQuality: React.FC<{ g: ColorGrade; ids: string[] }> = ({ g, ids }) =
   return (
     <Section title="Studio quality">
       <button className="btn primary" disabled={!ids.length} onClick={() => d({ action: 'apply_preset', target: ids, preset: 'studio-clean' })}><Ic.Wand size={14} />Studio Clean (one click)</button>
-      <div className="faint" style={{ fontSize: 11 }}>Brighter exposure, neutral white balance, lifted shadows, light sharpening and noise reduction. Combine with <b>Auto enhance</b> below for footage that is dim or has a colour cast.</div>
+      <div className="faint" style={{ fontSize: 11 }}>Brighter exposure, neutral white balance, lifted shadows, light sharpening and noise reduction. Combine with <b>Auto enhance</b> above for footage that is dim or has a colour cast.</div>
       <Slider label="Noise reduction" value={g.denoise ?? 0} min={0} max={1} step={0.05} def={0} onChange={(v) => d({ action: 'adjust_color', target: ids, settings: { denoise: v, preset: g.preset } })} {...txn} />
       <Slider label="Sharpness" value={g.sharpness} min={0} max={1} step={0.02} def={0} onChange={(v) => d({ action: 'adjust_color', target: ids, settings: { sharpness: v, preset: g.preset } })} {...txn} />
       <Toggle label="Live preview of noise reduction &amp; sharpening" on={fxPreview} onChange={(v) => useEditor.getState().setFxPreview(v)} />
@@ -145,23 +141,40 @@ const MatchLook: React.FC<{ ids: string[] }> = ({ ids }) => {
 }
 
 // ───────────────── basic ─────────────────
+const LivePreviewToggle: React.FC = () => {
+  const on = useEditor((s) => s.fxPreview)
+  return <Toggle label="Preview sharpening &amp; noise" on={on} onChange={(v) => useEditor.getState().setFxPreview(v)} />
+}
+
+type Key = 'exposure' | 'brightness' | 'contrast' | 'highlights' | 'shadows' | 'whites' | 'blacks' | 'temperature' | 'tint' | 'saturation' | 'vibrance' | 'hue' | 'gamma' | 'fade' | 'sharpness' | 'denoise' | 'clarity' | 'vignette' | 'glow'
+type Row = [label: string, key: Key, min: number, max: number, step?: number, track?: string]
+const BASIC: { title: string; open?: boolean; rows: Row[] }[] = [
+  { title: 'Light', open: true, rows: [['Exposure', 'exposure', -3, 3, 0.05, 'linear-gradient(90deg,#111,#eee)'], ['Brightness', 'brightness', -1, 1], ['Contrast', 'contrast', -1, 1], ['Highlights', 'highlights', -1, 1], ['Shadows', 'shadows', -1, 1], ['Whites', 'whites', -1, 1], ['Blacks', 'blacks', -1, 1]] },
+  { title: 'Colour', open: true, rows: [
+    ['Temperature', 'temperature', -1, 1, 0.01, 'linear-gradient(90deg,#3b82f6,#9ca3af,#f59e0b)'], ['Tint', 'tint', -1, 1, 0.01, 'linear-gradient(90deg,#22c55e,#9ca3af,#d946ef)'],
+    ['Saturation', 'saturation', -1, 1, 0.01, 'linear-gradient(90deg,#777,#ef4444)'], ['Vibrance', 'vibrance', -1, 1, 0.01, 'linear-gradient(90deg,#777,#38bdf8)'],
+    ['Hue', 'hue', -180, 180, 1, 'linear-gradient(90deg,#f33,#ff3,#3f3,#3ff,#33f,#f3f,#f33)']] },
+  { title: 'Detail & finish', rows: [['Gamma', 'gamma', 0.4, 2.5], ['Fade', 'fade', 0, 1], ['Sharpness', 'sharpness', 0, 1], ['Noise reduction', 'denoise', 0, 1], ['Clarity', 'clarity', 0, 1], ['Vignette', 'vignette', 0, 1], ['Glow', 'glow', 0, 1]] },
+]
+
 const Basic: React.FC<{ g: ColorGrade; set: (s: Partial<ColorGrade>) => void }> = ({ g, set }) => {
-  const S = (label: string, key: keyof ColorGrade, min: number, max: number, def = 0, step = 0.01) => (
-    <Slider key={key} label={label} value={(g[key] as number | undefined) ?? 0} min={min} max={max} step={step} def={def} onChange={(v) => set({ [key]: v } as Partial<ColorGrade>)} {...txn} />
-  )
+  const neutral = defaultGrade()
+  const value = (grade: ColorGrade, key: Key) => grade[key] ?? 0
   return (
     <>
-      <Section title="Light">{S('Exposure', 'exposure', -3, 3, 0, 0.05)}{S('Brightness', 'brightness', -1, 1)}{S('Contrast', 'contrast', -1, 1)}{S('Highlights', 'highlights', -1, 1)}{S('Shadows', 'shadows', -1, 1)}{S('Whites', 'whites', -1, 1)}{S('Blacks', 'blacks', -1, 1)}</Section>
-      <Section title="Color">{S('Temperature', 'temperature', -1, 1)}{S('Tint', 'tint', -1, 1)}{S('Saturation', 'saturation', -1, 1)}{S('Vibrance', 'vibrance', -1, 1)}{S('Hue', 'hue', -180, 180, 0, 1)}</Section>
-      <Section title="Detail & finish">{S('Gamma', 'gamma', 0.4, 2.5, 1)}{S('Fade', 'fade', 0, 1)}{S('Sharpness', 'sharpness', 0, 1)}{S('Noise reduction', 'denoise', 0, 1)}{S('Clarity', 'clarity', 0, 1)}{S('Vignette', 'vignette', 0, 1)}{S('Glow', 'glow', 0, 1)}
-        <div className="faint" style={{ fontSize: 11 }}>Clarity, glow and noise reduction are applied on export (preview shows the rest).</div></Section>
+      {BASIC.map(({ title, open, rows }) => (
+        <Group key={title} title={title} open={open} changed={rows.some(([, k]) => value(g, k) !== value(neutral, k))} onReset={() => set(Object.fromEntries(rows.map(([, k]) => [k, value(neutral, k)])))}>
+          {rows.map(([label, key, min, max, step = 0.01, track]) => <Slider key={key} label={label} value={value(g, key)} min={min} max={max} step={step} def={value(neutral, key)} track={track} onChange={(v) => set({ [key]: v })} {...txn} />)}
+          {title === 'Detail & finish' && <LivePreviewToggle />}
+        </Group>
+      ))}
     </>
   )
 }
 
 // ───────────────── curves ─────────────────
 const CH_COLOR = { master: '#e9eaf0', r: '#ff5a64', g: '#4cd964', b: '#4aa3ff' } as const
-const Curves: React.FC<{ g: ColorGrade; set: (s: Partial<ColorGrade>) => void }> = ({ g, set }) => {
+const Curves: React.FC<{ g: ColorGrade; set: (s: Partial<ColorGrade>) => void; ids: string[] }> = ({ g, set, ids }) => {
   const [ch, setCh] = useState<'master' | 'r' | 'g' | 'b'>('master')
   const pts = g.curves[ch]
   const svg = useRef<SVGSVGElement>(null)
@@ -180,15 +193,15 @@ const Curves: React.FC<{ g: ColorGrade; set: (s: Partial<ColorGrade>) => void }>
     useEditor.getState().beginTxn()
     const move = (ev: PointerEvent) => {
       const p = fromEvent(ev)
-      const cur = useEditor.getState().project!.clips.find((c) => c.id === useEditor.getState().selection[0])?.grade.curves[ch] ?? []
+      const cur = useEditor.getState().project!.clips.find((c) => c.id === ids[0])?.grade.curves[ch] ?? []
       const next = cur.map((q, i) => (i === idx ? p : q))
-      useEditor.getState().dispatch({ action: 'adjust_color', target: useEditor.getState().selection, settings: { curves: { ...g.curves, [ch]: next } } }, { silent: true })
+      useEditor.getState().dispatch({ action: 'adjust_color', target: ids, settings: { curves: { ...g.curves, [ch]: next } } }, { silent: true })
     }
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); useEditor.getState().endTxn() }
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
   }
   return (
-    <Section title="RGB curves" actions={<button className="btn sm ghost" onClick={() => set({ curves: { ...g.curves, [ch]: [] } })}>Reset {ch}</button>}>
+    <>
       <div className="chips">{(['master', 'r', 'g', 'b'] as const).map((c) => <button key={c} className={`chip ${ch === c ? 'active' : ''}`} style={ch === c ? { borderColor: CH_COLOR[c], color: CH_COLOR[c] } : undefined} onClick={() => setCh(c)}>{c === 'master' ? 'RGB' : c.toUpperCase()}</button>)}</div>
       <svg ref={svg} className="curve-box" width={SIZE} height={SIZE} onDoubleClick={(e) => { const p = fromEvent(e); save([...pts, p]) }}>
         {[0.25, 0.5, 0.75].map((v) => <g key={v} stroke="#2a2d3a"><line x1={PAD + v * (SIZE - 2 * PAD)} x2={PAD + v * (SIZE - 2 * PAD)} y1={PAD} y2={SIZE - PAD} /><line y1={PAD + v * (SIZE - 2 * PAD)} y2={PAD + v * (SIZE - 2 * PAD)} x1={PAD} x2={SIZE - PAD} /></g>)}
@@ -197,7 +210,7 @@ const Curves: React.FC<{ g: ColorGrade; set: (s: Partial<ColorGrade>) => void }>
         {pts.map((p, i) => { const [x, y] = toXY(p); return <circle key={i} cx={x} cy={y} r={6} fill={CH_COLOR[ch]} stroke="#0b0c10" strokeWidth={2} style={{ cursor: 'grab' }} onPointerDown={(e) => drag(e, i)} onDoubleClick={(e) => { e.stopPropagation(); save(pts.filter((_, k) => k !== i)) }} /> })}
       </svg>
       <div className="faint" style={{ fontSize: 11 }}>Double-click the graph to add a point, drag to shape, double-click a point to remove it.</div>
-    </Section>
+    </>
   )
 }
 
@@ -230,14 +243,14 @@ const Wheel: React.FC<{ label: string; value: { r: number; g: number; b: number 
   )
 }
 const Wheels: React.FC<{ g: ColorGrade; set: (s: Partial<ColorGrade>) => void }> = ({ g, set }) => (
-  <Section title="Colour wheels" actions={<button className="btn sm ghost" onClick={() => set({ wheels: defaultGrade().wheels })}>Reset</button>}>
+  <>
     <div className="wheel-grid">
       <Wheel label="Shadows (lift)" value={g.wheels.lift} onChange={(v) => set({ wheels: { ...g.wheels, lift: v } })} />
       <Wheel label="Midtones (gamma)" value={g.wheels.gamma} onChange={(v) => set({ wheels: { ...g.wheels, gamma: v } })} />
       <Wheel label="Highlights (gain)" value={g.wheels.gain} onChange={(v) => set({ wheels: { ...g.wheels, gain: v } })} />
     </div>
     <div className="faint" style={{ fontSize: 11 }}>Drag the puck toward a hue to tint that tonal range. Double-click a wheel to reset it.</div>
-  </Section>
+  </>
 )
 
 // ───────────────── LUT ─────────────────
@@ -294,43 +307,29 @@ export const AutoEnhance: React.FC<{ clips: Clip[] }> = ({ clips }) => {
   )
 }
 
-// ───────────────── lighting ─────────────────
-const Lighting: React.FC<{ clips: Clip[]; g: ColorGrade; set: (s: Partial<ColorGrade>) => void }> = ({ clips, g, set }) => {
+// ───────────────── subject / background ─────────────────
+const Separation: React.FC<{ clips: Clip[] }> = ({ clips }) => {
   const project = useEditor((s) => s.project)!
   const d = useEditor((s) => s.dispatch)
-  const [intensity, setIntensity] = useState(0.8)
   const c = clips[0]
   // layers below the selected clip that overlap it in time → "background"
   const order = new Map(project.tracks.map((t, i) => [t.id, i]))
   const below = project.clips.filter((o) => o.id !== c.id && (o.type === 'video' || o.type === 'image' || o.type === 'background') && order.get(o.trackId)! < order.get(c.trackId)! && o.start < clipEnd(c) && clipEnd(o) > c.start)
   const bgIds = below.map((o) => o.id)
-  const bgExposure = below[0]?.grade.exposure ?? 0
   return (
     <>
-      <Section title="Lighting presets">
-        <Slider label="Intensity" value={intensity} min={0} max={1} step={0.01} def={0.8} onChange={setIntensity} />
-        <div className="preset-grid">{LIGHTING_PRESETS.map((p) => <button key={p.id} className="preset" onClick={() => d({ action: 'apply_lighting', target: clips.map((x) => x.id), preset: p.id, intensity })}><b>{p.label}</b><span>{p.description}</span></button>)}</div>
-        <div className="note">Lighting presets adjust tone, colour temperature, vignette and glow with the same FFmpeg-grade pipeline as colour grading. They are <b>not</b> AI relighting (which would re-render how light falls on the subject).</div>
-      </Section>
-      <Section title="Fine-tune">
-        {(['exposure', 'shadows', 'highlights', 'temperature'] as const).map((k) => <Slider key={k} label={k[0].toUpperCase() + k.slice(1)} value={g[k]} min={k === 'exposure' ? -3 : -1} max={k === 'exposure' ? 3 : 1} step={0.01} onChange={(v) => set({ [k]: v })} {...txn} />)}
-        <Slider label="Vignette" value={g.vignette} min={0} max={1} step={0.01} onChange={(v) => set({ vignette: v })} {...txn} />
-        <Slider label="Light glow" value={g.glow} min={0} max={1} step={0.01} onChange={(v) => set({ glow: v })} {...txn} />
-      </Section>
-      <Section title="Subject / background separation">
-        {c.cutout ? <div className="badge ok" style={{ alignSelf: 'flex-start' }}>Subject isolated — sliders above affect the subject only</div>
-          : <div className="note warn">Run <b>AI Tools → Remove background</b> on this clip to light the subject and background independently.</div>}
-        {bgIds.length > 0 ? (
-          <>
-            <div className="faint" style={{ fontSize: 11 }}>Background layer: {below.map((b) => b.name).join(', ')}</div>
-            <Slider label="BG brightness" value={bgExposure} min={-3} max={3} step={0.05} onChange={(v) => d({ action: 'adjust_color', target: bgIds, settings: { exposure: v } })} {...txn} />
-            <Slider label="BG blur" value={below[0].blur} min={0} max={1} step={0.01} onChange={(v) => d({ action: 'set_blur', target: bgIds, blur: v })} {...txn} />
-            <div className="row"><button className="btn sm" onClick={() => d({ action: 'apply_lighting', target: bgIds, preset: 'dim-background', intensity: 0.8 })}>Dim background</button>
-              <button className="btn sm" onClick={() => d({ action: 'adjust_color', target: bgIds, settings: { temperature: 0.3, glow: 0.3 } })}>Warm glow</button>
-              <button className="btn sm" onClick={() => d({ action: 'adjust_color', target: bgIds, settings: { temperature: -0.3, glow: 0.2 } })}>Cool glow</button></div>
-          </>
-        ) : <div className="faint" style={{ fontSize: 11 }}>No layer beneath this clip. Replace the background in AI Tools to get one you can light separately.</div>}
-      </Section>
+      {c.cutout ? <div className="badge ok" style={{ alignSelf: 'flex-start' }}>Subject isolated — edits above affect the subject only</div>
+        : <div className="note warn">Run <b>AI Tools → Remove background</b> on this clip to light the subject and background separately.</div>}
+      {bgIds.length > 0 ? (
+        <>
+          <div className="faint" style={{ fontSize: 11 }}>Background layer: {below.map((b) => b.name).join(', ')}</div>
+          <Slider label="BG brightness" value={below[0].grade.exposure} min={-3} max={3} step={0.05} onChange={(v) => d({ action: 'adjust_color', target: bgIds, settings: { exposure: v } })} {...txn} />
+          <Slider label="BG blur" value={below[0].blur} min={0} max={1} step={0.01} onChange={(v) => d({ action: 'set_blur', target: bgIds, blur: v })} {...txn} />
+          <div className="row"><button className="btn sm" onClick={() => d({ action: 'apply_lighting', target: bgIds, preset: 'dim-background', intensity: 0.8 })}>Dim background</button>
+            <button className="btn sm" onClick={() => d({ action: 'adjust_color', target: bgIds, settings: { temperature: 0.3, glow: 0.3 } })}>Warm glow</button>
+            <button className="btn sm" onClick={() => d({ action: 'adjust_color', target: bgIds, settings: { temperature: -0.3, glow: 0.2 } })}>Cool glow</button></div>
+        </>
+      ) : <div className="faint" style={{ fontSize: 11 }}>No layer beneath this clip. Replace the background in AI Tools to get one you can light separately.</div>}
     </>
   )
 }

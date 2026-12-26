@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { api } from '../api'
 import { useEditor } from '../store/editor'
 import { clipEnd, projectDuration } from '@shared/timeline'
+import { nudgeSelection } from './stage'
 
 /** Debounced autosave: PUT the project 900 ms after the last change. */
 export function useAutosave() {
@@ -35,7 +36,7 @@ export function useAutosave() {
 export const SHORTCUTS: [string, string][] = [
   ['Space', 'Play / pause'], ['S', 'Split at playhead'], ['Delete / Backspace', 'Delete selected'], ['⌘/Ctrl + Z', 'Undo'], ['⇧⌘/Ctrl + Z', 'Redo'],
   ['⌘/Ctrl + D', 'Duplicate clip'], ['⌘/Ctrl + A', 'Select all clips'], ['← / →', 'Step one frame'], ['⇧ + ← / →', 'Jump one second'], ['↑ / ↓', 'Previous / next clip edge'],
-  ['Home / End', 'Go to start / end'], ['+ / −', 'Zoom timeline'], ['⌘/Ctrl + wheel', 'Zoom at cursor'], ['[ / ]', 'Trim clip start / end to playhead'], ['N', 'Toggle snapping'], ['C', 'Crop clip'], ['Drag a layer name', 'Reorder video layers'], ['Drag on preview', 'Move / resize a picture'], ['Drag empty timeline', 'Box-select clips'], ['⇧ + click', 'Select a range'], ['⌘/Ctrl + click', 'Add / remove from selection'], ['Esc', 'Deselect / cancel crop'],
+  ['Home / End', 'Go to start / end'], ['+ / −', 'Zoom timeline'], ['⌘/Ctrl + wheel', 'Zoom at cursor'], ['[ / ]', 'Trim clip start / end to playhead'], ['N', 'Toggle snapping'], ['C', 'Crop clip'], ['Drag a layer name', 'Reorder video layers'], ['Drag on preview', 'Move / resize pictures, text and captions'], ['⇧ / ⌘ while dragging', 'Straight line / no snapping'], ['⌥ + arrows (⇧ for 10px)', 'Nudge the selected item'], ['Drag media or a text style onto preview', 'Add it where you drop it'], ['Drag empty timeline', 'Box-select clips'], ['⇧ + click', 'Select a range'], ['⌘/Ctrl + click', 'Add / remove from selection'], ['Esc', 'Deselect / cancel crop'],
 ]
 
 export function useShortcuts() {
@@ -59,6 +60,11 @@ export function useShortcuts() {
       else if (mod && k === 's') { e.preventDefault(); s.toast('success', 'Project autosaves — nothing to do') }
       else if (!mod && k === 's') { e.preventDefault(); s.splitAtPlayhead() }
       else if (k === 'delete' || k === 'backspace') { if (s.selection.length) { e.preventDefault(); s.dispatch({ action: 'delete', target: s.selection, ripple: s.ripple }); s.select([]) } }
+      else if (e.altKey && k.startsWith('arrow')) {
+        e.preventDefault()
+        const step = e.shiftKey ? 10 : 1
+        nudgeSelection(k === 'arrowleft' ? -step : k === 'arrowright' ? step : 0, k === 'arrowup' ? -step : k === 'arrowdown' ? step : 0)
+      }
       else if (k === 'arrowleft') { e.preventDefault(); s.seek(s.playhead - (e.shiftKey ? 1 : 1 / fps)) }
       else if (k === 'arrowright') { e.preventDefault(); s.seek(s.playhead + (e.shiftKey ? 1 : 1 / fps)) }
       else if (k === 'arrowup' || k === 'arrowdown') {

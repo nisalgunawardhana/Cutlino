@@ -7,7 +7,7 @@ import { magnetize, mainTrackId, placeOnMain } from '@shared/magnet'
 import { api, ApiError, type JobInfo } from '../api'
 import { playerHandle } from './player'
 
-export type Workspace = 'media' | 'text' | 'captions' | 'color' | 'light' | 'layers' | 'viral' | 'templates' | 'ai' | 'audio' | 'export'
+export type Workspace = 'media' | 'text' | 'captions' | 'color' | 'layers' | 'viral' | 'templates' | 'ai' | 'audio' | 'export'
 export interface Toast { id: number; kind: 'info' | 'error' | 'success'; text: string }
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error'
 
@@ -16,6 +16,11 @@ interface EditorState {
   media: Record<string, MediaAsset>
   selection: string[]
   selectedCue: string | null
+  /** the automatic “Behind me” cut-out */
+  cutting: boolean
+  cutError: string | null
+  /** captions picked on the preview (they are not clips, so not part of `selection`) */
+  captionsPicked: boolean
   /** clip open in the on-preview crop tool */
   cropId: string | null
   playhead: number
@@ -37,7 +42,7 @@ interface EditorState {
   magnet: boolean
   setMagnet(v: boolean): void
   /** add media at the playhead: on top of the main video when there already is one */
-  addAtPlayhead(mediaId: string, at?: number): void
+  addAtPlayhead(mediaId: string, at?: number, pos?: { x: number; y: number }): void
   ripple: boolean
   compare: boolean
   ghost: Project | null
@@ -81,11 +86,11 @@ let toastId = 1
 const HISTORY_LIMIT = 100
 
 export const useEditor = create<EditorState>((set, get) => ({
-  project: null, media: {}, selection: [], selectedCue: null, cropId: null, playhead: 0, playing: false, pxPerSec: 80, workspace: 'media',
+  project: null, media: {}, selection: [], selectedCue: null, cutting: false, cutError: null, captionsPicked: false, cropId: null, playhead: 0, playing: false, pxPerSec: 80, workspace: 'media',
   saveState: 'saved', past: [], future: [], txnBase: null, toasts: [], jobs: {}, exports: [], loading: false, loadError: null, snap: true, magnet: (() => { try { return localStorage.getItem('virello.magnet') !== 'false' } catch { return true } })(), ripple: false, compare: false, ghost: null, fxPreview: (() => { try { return localStorage.getItem('virello.fxPreview') !== 'false' } catch { return true } })(),
 
   async load(id) {
-    set({ loading: true, loadError: null, project: null, past: [], future: [], selection: [], cropId: null, playhead: 0, playing: false })
+    set({ loading: true, loadError: null, project: null, past: [], future: [], selection: [], captionsPicked: false, cropId: null, playhead: 0, playing: false })
     try {
       const { project, media } = await api.getProject(id)
       const packed = get().magnet ? magnetize(project) : project
@@ -168,8 +173,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   select(ids, additive) {
-    if (additive) { const cur = new Set(get().selection); ids.forEach((i) => (cur.has(i) ? cur.delete(i) : cur.add(i))); set({ selection: [...cur] }) }
-    else set({ selection: ids })
+    if (additive) { const cur = new Set(get().selection); ids.forEach((i) => (cur.has(i) ? cur.delete(i) : cur.add(i))); set({ selection: [...cur], captionsPicked: false }) }
+    else set({ selection: ids, captionsPicked: false })
   },
   seek(t) {
     const project = get().project
@@ -205,7 +210,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     try { localStorage.setItem('virello.magnet', String(magnet)) } catch { /* private mode */ }
     if (magnet) get().mutate((p) => magnetize(p))
   },
-  addAtPlayhead(mediaId, at = get().playhead) {
+  addAtPlayhead(mediaId, at = get().playhead, pos) {
     const { project, media } = get()
     const m = media[mediaId]
     if (!project || !m) return
@@ -229,7 +234,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const added = get().project!.clips.find((c) => !before.has(c.id))
     // start at half size so the main video stays visible behind it
     // (a transparent video is a full-screen effect, so it keeps its size)
-    if (added && overlay && !m.meta?.alpha) get().dispatch({ action: 'set_transform', target: added.id, settings: { scale: 0.5 } })
+    if (added && overlay && !m.meta?.alpha) get().dispatch({ action: 'set_transform', target: added.id, settings: { scale: 0.5, ...pos } })
     get().endTxn()
     if (added) set({ selection: [added.id] })
   },

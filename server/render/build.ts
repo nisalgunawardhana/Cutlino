@@ -17,6 +17,8 @@ import type { Clip, ExportOptions, MediaAsset, Project } from '../../shared/type
 import { media as mediaStore } from '../store'
 import { alphaDecoder } from '../ffmpeg'
 import { buildAss, type CaptionMeasure } from './ass'
+import { behindLayers, captionsBehind, isBehind, type Subject } from '../../shared/behind'
+import { emScale } from './fontmetrics'
 import { emojiPlacements } from '../../shared/captions'
 import { emojiFileName } from '../../shared/emoji'
 import { ROOT } from '../config'
@@ -122,8 +124,10 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
   const inputCache = new Map<string, number>() // reuse -i for audio+video of same clip
   let lutN = 0
 
-  const drawClip = (c: Clip) => {
-    const ci = visual.indexOf(c)
+  const layers = behindLayers(project, visual)
+  let drawn = 0
+  const drawClip = (c: Clip, subject?: Subject) => {
+    const ci = drawn++
     const m = c.mediaId ? getMedia(c.mediaId) : null
     if (c.type !== 'background' && !m) return
     const span = c.duration * c.speed
@@ -222,6 +226,11 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
     const frame = (c.type === 'video' || c.type === 'image') && !c.reframe ? c.frame : null
     if (!frame) rotate()
 
+    // the grade filters do not keep transparency, so the person's matte is set aside and put back afterwards
+    if (subject) {
+      ch.f('format=yuva420p').raw(`{in}split[${L}_k1][${L}_k2];[${L}_k2]alphaextract[${L}_key];[${L}_k1]format=yuv420p{out}`)
+    }
+
     // ── grade ──
     for (const g of gradeToFfmpeg(c.grade)) ch.f(g)
     if (c.grade.lut) {
@@ -238,6 +247,18 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
       ch.raw(`{in}split[${L}_ga][${L}_gb];[${L}_gb]gblur=sigma=${n(14 * (Math.min(W, H) / 1080), 1)}[${L}_gc];[${L}_ga][${L}_gc]blend=all_mode=screen:all_opacity=${n(c.grade.glow * 0.8, 3)}{out}`)
     }
     if (c.blur > 0) ch.f(`gblur=sigma=${n(c.blur * 40 * (Math.min(W, H) / 1080), 1)}`)
+
+    if (subject) {
+      ch.raw(`{in}[${L}_key]alphamerge,format=yuva420p{out}`)
+      const r = Math.round(subject.outline * (Math.min(W, H) / 1080))
+      // sticker edge: grow the matte (hard edge → blur → re-threshold), paint it, put the person on top
+      if (r > 0) {
+        ch.raw(`{in}pad=iw+${4 * r}:ih+${4 * r}:${2 * r}:${2 * r}:color=black@0,split=3[${L}_o1][${L}_o2][${L}_o3];`
+          + `[${L}_o2]alphaextract,lut=y='if(gt(val,127),255,0)',gblur=sigma=${n(r / 2, 2)},lut=y='clip((val-3)*40,0,255)'[${L}_oa];`
+          + `[${L}_o3]drawbox=c=${hexColor(subject.color)}:t=fill:replace=1,format=yuv420p[${L}_oc];`
+          + `[${L}_oc][${L}_oa]alphamerge[${L}_edge];[${L}_edge][${L}_o1]overlay=format=auto,format=yuva420p{out}`)
+      }
+    }
 
     // ── frame: the same pixels the preview draws, with the picture laid on top ──
     let frameShift = 0
@@ -296,7 +317,18 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
     } else lines.push(`[${baseLabel}][${ch.cur}]overlay=x='${xe}':y='${ye}':eof_action=pass:enable='between(t,${n(s0, 3)},${n(s1, 3)})'[${next}]`)
     baseLabel = next
   }
-  visual.filter((c) => !c.onTop).forEach(drawClip)
+  const notOnTop = (c: Clip) => !c.onTop || isBehind(project, c)
+  layers.under.filter(notOnTop).forEach((c) => drawClip(c))
+  layers.behind.forEach((c) => drawClip(c))
+  // text behind the person has its own subtitle pass, before they are drawn again
+  const behindText = audioOnly ? null : buildAss({ ...project, clips: project.clips.filter((c) => isBehind(project, c)) }, { width: W, height: H, burnCaptions: opts.burnCaptions && captionsBehind(project), textScale: emScale, measure })
+  if (behindText) {
+    writeFileSync(resolve(jobDir, 'behind.ass'), behindText)
+    lines.push(`[${baseLabel}]ass=filename=behind.ass:fontsdir=fonts[vbehind]`)
+    baseLabel = 'vbehind'
+  }
+  layers.subjects.forEach((s) => drawClip(s.clip, s))
+  layers.over.filter(notOnTop).forEach((c) => drawClip(c))
 
   // ───────── captions + text (libass) ─────────
   // emoji stickers: bundled PNGs, animated with a pop-in, positioned by the same maths as the live preview
@@ -318,7 +350,7 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
     })
   }
 
-  const ass = audioOnly ? null : buildAss(project, { width: W, height: H, burnCaptions: opts.burnCaptions, measure })
+  const ass = audioOnly ? null : buildAss({ ...project, clips: project.clips.filter((c) => !isBehind(project, c)) }, { width: W, height: H, burnCaptions: opts.burnCaptions && !captionsBehind(project), textScale: emScale, measure })
   let vFinal = baseLabel
   if (ass) {
     lines.push(`[${vFinal}]ass=filename=subs.ass:fontsdir=fonts[vass]`)
@@ -326,7 +358,7 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
   }
   // pictures lifted above the captions and text
   baseLabel = vFinal
-  visual.filter((c) => c.onTop).forEach(drawClip)
+  visual.filter((c) => !notOnTop(c)).forEach((c) => drawClip(c))
   vFinal = baseLabel
   if (!audioOnly) lines.push(`[${vFinal}]format=yuv420p[vout]`)
 

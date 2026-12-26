@@ -15,7 +15,7 @@ export const LIMITS = {
   maxExportPixels: 3840 * 2160,
   maxConcurrentJobs: Number(process.env.MAX_CONCURRENT_JOBS ?? 2),
   maxConcurrentExports: Number(process.env.MAX_CONCURRENT_EXPORTS ?? 1),
-  maxBackgroundRemovalSeconds: Number(process.env.MAX_BGREMOVE_SECONDS ?? 180),
+  maxBackgroundRemovalSeconds: Number(process.env.MAX_BGREMOVE_SECONDS ?? 600),
   maxTranscribeSeconds: Number(process.env.MAX_TRANSCRIBE_SECONDS ?? 3600),
 }
 

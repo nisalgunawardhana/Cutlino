@@ -41,7 +41,7 @@ const TransformPatch = TransformSchema.partial().extend({ crop: TransformSchema.
 // ── pure actions (reducer) ──
 export const PureCommandSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('adjust_color'), target: Target, settings: GradePatch }),
-  z.object({ action: z.literal('apply_preset'), target: Target, preset: z.string() }),
+  z.object({ action: z.literal('apply_preset'), target: Target, preset: z.string(), intensity: z.number().min(0).max(1).optional() }),
   z.object({ action: z.literal('apply_lighting'), target: Target, preset: z.string(), intensity: z.number().min(0).max(1).optional() }),
   z.object({ action: z.literal('reset_color'), target: Target }),
   z.object({ action: z.literal('set_transform'), target: Target, settings: TransformPatch }),
@@ -154,7 +154,7 @@ export function resolveTargets(p: Project, target: string | string[] | undefined
 const mapClips = (p: Project, ids: Set<string>, fn: (c: Clip) => Clip): Project => ({ ...p, clips: p.clips.map((c) => (ids.has(c.id) ? fn(c) : c)) })
 const touch = (p: Project): Project => p // updatedAt set by store on save
 
-const mixGrade = (base: ReturnType<typeof defaultGrade>, patch: Partial<ReturnType<typeof defaultGrade>>, intensity = 1) => {
+export const mixGrade = (base: ReturnType<typeof defaultGrade>, patch: Partial<ReturnType<typeof defaultGrade>>, intensity = 1) => {
   const out = structuredClone(base)
   const dflt = defaultGrade()
   for (const [k, v] of Object.entries(patch)) {
@@ -412,7 +412,7 @@ export function applyCommand(p0: Project, cmd: PureCommand, ctx: CommandContext 
       const preset = COLOR_PRESETS.find((x) => x.id === cmd.preset || x.label.toLowerCase() === cmd.preset.toLowerCase())
       if (!preset) throw new CommandError(`Unknown colour preset "${cmd.preset}"`)
       const ids = new Set(resolveTargets(p, cmd.target, ctx).map((c) => c.id))
-      return mapClips(p, ids, (c) => ({ ...c, grade: { ...mixGrade(defaultGrade(), preset.grade), lut: c.grade.lut, preset: preset.id } }))
+      return mapClips(p, ids, (c) => ({ ...c, grade: { ...mixGrade(defaultGrade(), preset.grade, cmd.intensity ?? 1), lut: c.grade.lut, preset: preset.id } }))
     }
     case 'apply_lighting': {
       const preset = LIGHTING_PRESETS.find((x) => x.id === cmd.preset || x.label.toLowerCase() === cmd.preset.toLowerCase())

@@ -29,7 +29,7 @@ core.get('/health', (_req, res) => {
       gemini: !!env.geminiKey(),
       openaiWhisper: !!env.openaiKey(),
       whisperCpp: !!(env.whisperCppBin() && env.whisperCppModel()),
-      segmentationModel: existsSync(resolve(MODELS_DIR, 'modnet.onnx')),
+      segmentationModel: ['rvm.onnx', 'modnet.onnx'].some((f) => existsSync(resolve(MODELS_DIR, f))),
       detectionModel: existsSync(resolve(MODELS_DIR, 'yolov10n.onnx')),
       faceModel: existsSync(resolve(MODELS_DIR, 'yunet.onnx')),
       rnnoiseModel: existsSync(resolve(MODELS_DIR, 'rnnoise.rnnn')),
@@ -53,7 +53,7 @@ core.get('/projects/:id', wrap((req, res) => {
   const extra = new Set<string>()
   for (const c of p.clips) {
     if (c.mediaId) extra.add(c.mediaId)
-    if (c.cutout) { extra.add(c.cutout.previewMediaId); extra.add(c.cutout.matteMediaId) }
+    for (const k of [c.cutout, c.subject]) if (k) { extra.add(k.previewMediaId); extra.add(k.matteMediaId) }
     if (c.grade.lut) extra.add(c.grade.lut.mediaId)
   }
   for (const id of extra) { const m = media.get(id); if (m) mediaMap[id] = m }
@@ -101,7 +101,7 @@ core.patch('/media/:id', wrap((req, res) => {
   res.json(m)
 }))
 core.delete('/media/:id', wrap((req, res) => {
-  for (const f of projects.list()) { const p = projects.get(f.id); if (p?.clips.some((c) => c.mediaId === pid(req) || c.cutout?.previewMediaId === pid(req))) throw new HttpError(409, `Media is used by project “${p.name}”`) }
+  for (const f of projects.list()) { const p = projects.get(f.id); if (p?.clips.some((c) => c.mediaId === pid(req) || c.cutout?.previewMediaId === pid(req) || c.subject?.previewMediaId === pid(req))) throw new HttpError(409, `Media is used by project “${p.name}”`) }
   media.delete(pid(req)); res.json({ ok: true })
 }))
 core.post('/sfx/ensure', wrap(async (_req, res) => res.json(await ensureSfxLibrary())))

@@ -8,6 +8,11 @@ import { defaultGrade } from '@shared/types'
 import * as Ic from './icons'
 import { CropEditor } from './CropEditor'
 import { PreviewHandles } from './PreviewHandles'
+import { PositionMenu } from './PositionMenu'
+import { CutStatus } from './CutStatus'
+import { MEDIA_DRAG_TYPE } from './Timeline'
+import { TEXT_DRAG_TYPE, addTextPreset } from './TextPanel'
+import { CAPTION_DRAG_TYPE, applyCaptionPreset } from '../lib/captionStyle'
 
 export const Preview: React.FC = () => {
   const realProject = useEditor((s) => s.project)!
@@ -63,10 +68,26 @@ export const Preview: React.FC = () => {
     return { project: { ...project, clips: project.clips.map((c) => (!sel.size || sel.has(c.id) ? { ...c, grade: defaultGrade() } : c)) }, media }
   }, [project, media, compare])
 
+  const canDrop = (e: React.DragEvent) => e.dataTransfer.types.includes(MEDIA_DRAG_TYPE) || e.dataTransfer.types.includes(TEXT_DRAG_TYPE) || e.dataTransfer.types.includes(CAPTION_DRAG_TYPE)
+  const onDrop = (e: React.DragEvent) => {
+    if (!canDrop(e)) return
+    e.preventDefault()
+    const f = stage.current!.querySelector('.preview-frame')!.getBoundingClientRect()
+    const inFrame = (v: number) => Math.min(0.5, Math.max(-0.5, v))
+    const pos = { x: inFrame((e.clientX - f.left) / f.width - 0.5), y: inFrame((e.clientY - f.top) / f.height - 0.5) }
+    const preset = e.dataTransfer.getData(TEXT_DRAG_TYPE)
+    const caption = e.dataTransfer.getData(CAPTION_DRAG_TYPE)
+    if (caption) applyCaptionPreset(caption, pos)
+    else if (preset) addTextPreset(preset, pos)
+    else useEditor.getState().addAtPlayhead(e.dataTransfer.getData(MEDIA_DRAG_TYPE), undefined, pos)
+  }
+
   return (
     <>
-      <div className="preview-stage" ref={stage}>
+      <div className="preview-stage" ref={stage} onDragOver={(e) => { if (canDrop(e)) e.preventDefault() }} onDrop={onDrop}
+        onPointerDown={(e) => { if (e.button === 0) useEditor.getState().select([]) }}>
         {ghost && <div className="badge warn" style={{ position: 'absolute', top: 18, left: 18, zIndex: 3 }}>Previewing proposed changes</div>}
+        <div className="pv-status" onPointerDown={(e) => e.stopPropagation()}><CutStatus /></div>
         <div className="preview-frame" style={{ width: W * scale, height: H * scale }}>
           <Player
             ref={ref} component={VirelloComposition} inputProps={inputProps}
@@ -74,7 +95,7 @@ export const Preview: React.FC = () => {
             style={{ width: W * scale, height: H * scale }} controls={false} clickToPlay={false} doubleClickToFullscreen
             acknowledgeRemotionLicense numberOfSharedAudioTags={8} initiallyMuted={false} errorFallback={({ error }) => <div className="note err" style={{ margin: 12 }}>Preview error: {error.message}</div>}
           />
-          {!ghost && !compare && <PreviewHandles project={project} scale={scale} />}
+          {!ghost && !compare && <PreviewHandles project={project} />}
         </div>
       </div>
       <Transport total={total} playing={playing} fps={fps} />
@@ -97,6 +118,7 @@ const Transport: React.FC<{ total: number; playing: boolean; fps: number }> = ({
       <span className="tc mono">{fmtTime(playhead, fps)}</span>
       <span className="faint tc">/ {fmtTime(total, fps)}</span>
       <div className="grow" />
+      <PositionMenu />
       <button className="btn ghost sm" title="Crop clip (C)" onClick={() => useEditor.getState().openCrop()}><Ic.Crop size={14} />Crop</button>
       <button className="btn ghost sm" title="Fullscreen" onClick={() => playerHandle.current?.requestFullscreen()}>Fullscreen</button>
     </div>

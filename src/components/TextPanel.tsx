@@ -79,6 +79,18 @@ const PRESETS = [
   { label: 'Typewriter', content: 'Once upon a time…', y: 0.25, style: { size: 70, weight: 600, font: 'Inter' }, anim: 'typewriter' as const },
 ]
 
+export const TEXT_DRAG_TYPE = 'application/x-virello-text'
+
+/** Adds a text preset at the playhead, optionally where it was dropped on the preview. */
+export function addTextPreset(label: string, pos?: { x: number; y: number }) {
+  const p = PRESETS.find((q) => q.label === label)
+  if (!p) return
+  const s = useEditor.getState()
+  s.dispatch({ action: 'add_text', content: p.content, start: s.playhead, duration: 3, style: { ...defaultTextStyle(), ...p.style }, y: pos?.y ?? p.y, x: pos?.x ?? (p as { x?: number }).x ?? 0, animation: p.anim })
+  const added = useEditor.getState().project!.clips.filter((c) => c.type === 'text').pop()
+  if (added) useEditor.getState().select([added.id])
+}
+
 export const TextPanel: React.FC = () => {
   const project = useEditor((s) => s.project)!
   const selection = useEditor((s) => s.selection)
@@ -91,12 +103,7 @@ export const TextPanel: React.FC = () => {
         <div className="section"><h3>Add text at playhead</h3>
           <div className="preset-grid">
             {PRESETS.map((p) => (
-              <button key={p.label} className="preset" onClick={() => {
-                const s = useEditor.getState()
-                s.dispatch({ action: 'add_text', content: p.content, start: s.playhead, duration: 3, style: { ...defaultTextStyle(), ...p.style }, y: p.y, x: (p as { x?: number }).x ?? 0, animation: p.anim })
-                const added = useEditor.getState().project!.clips.filter((c) => c.type === 'text').pop()
-                if (added) useEditor.getState().select([added.id])
-              }}><b style={{ fontFamily: `'${p.style.font}', 'Noto Sans Sinhala'` }}>{p.label}</b><span>{p.content.split('\n')[0]}</span></button>
+              <button key={p.label} className="preset" title="Click to add, or drag onto the preview" draggable onDragStart={(e) => { e.dataTransfer.setData(TEXT_DRAG_TYPE, p.label); e.dataTransfer.effectAllowed = 'copy' }} onClick={() => addTextPreset(p.label)}><b style={{ fontFamily: `'${p.style.font}', 'Noto Sans Sinhala'` }}>{p.label}</b><span>{p.content.split('\n')[0]}</span></button>
             ))}
           </div>
         </div>
@@ -109,7 +116,7 @@ export const TextPanel: React.FC = () => {
           ))}
         </div>
         <div className="section"><h3>Images &amp; logos</h3>
-          <div className="note">Import PNG/JPG/WebP in <b>Media</b> and drag them onto an overlay track — use Transform in the inspector to resize, position and fade them. PNGs keep transparency.</div>
+          <div className="note">Import PNG/JPG/WebP in <b>Media</b> and drag them onto the preview — drag to move, pull a corner to resize, and use <b>Position</b> to centre. PNGs keep transparency.</div>
         </div>
       </div>
     </>

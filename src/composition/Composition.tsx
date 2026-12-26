@@ -6,6 +6,7 @@ import { useEditor } from '../store/editor'
 import { cuesToPages, emojiPlacements, type CaptionPage } from '@shared/captions'
 import { emojiUrl } from '@shared/emoji'
 import { reframeAt } from '@shared/timeline'
+import { behindLayers, captionsBehind, isBehind } from '@shared/behind'
 import { paintFrame, type FrameStyle } from '@shared/frame'
 
 export interface CompProps { project: Project; media: Record<string, MediaAsset | undefined>; [k: string]: unknown }
@@ -63,7 +64,7 @@ const GradeDefs: React.FC<{ clips: Clip[] }> = ({ clips }) => {
 // ───────────────────────── visual clip ─────────────────────────
 const ease = (x: number) => x * x * (3 - 2 * x)
 
-const VisualClip: React.FC<{ clip: Clip; media?: MediaAsset; cutoutMedia?: MediaAsset; W: number; H: number; fps: number; muted: boolean }> = ({ clip: c, media, cutoutMedia, W, H, fps, muted }) => {
+const VisualClip: React.FC<{ clip: Clip; media?: MediaAsset; cutoutMedia?: MediaAsset; W: number; H: number; fps: number; muted: boolean; tight?: boolean }> = ({ clip: c, media, cutoutMedia, W, H, fps, muted, tight }) => {
   const frame = useCurrentFrame()
   const detail = useEditor((s) => s.fxPreview)
   const t = frame / fps
@@ -114,7 +115,7 @@ const VisualClip: React.FC<{ clip: Clip; media?: MediaAsset; cutoutMedia?: Media
     : (style: React.CSSProperties) => (
       <Html5Video
         src={mediaSrc(srcMedia, !useCutout)} trimBefore={trimBefore} playbackRate={c.speed} muted={muted || c.audio.muted}
-        volume={(f: number) => Math.min(1, c.audio.volume * audioFade(c, f / fps))} style={style} pauseWhenBuffering={false} acceptableTimeShiftInSeconds={0.4}
+        volume={(f: number) => Math.min(1, c.audio.volume * audioFade(c, f / fps))} style={style} pauseWhenBuffering acceptableTimeShiftInSeconds={tight ? 0.08 : 0.4}
       />
     )
   const image = (style: React.CSSProperties) => <Img src={media.url} style={style} />
@@ -217,7 +218,7 @@ const AudioClip: React.FC<{ clip: Clip; media: MediaAsset; fps: number; muted: b
 const fontStack = (f: string) => `'${f}', 'Noto Sans Sinhala', 'Inter', sans-serif`
 const strokeCss = (w: number, color: string): React.CSSProperties => (w > 0 ? { WebkitTextStroke: `${w * 2}px ${color}`, paintOrder: 'stroke fill' } : {})
 
-const TextClip: React.FC<{ clip: Clip; W: number; H: number; fps: number }> = ({ clip: c, W, H, fps }) => {
+const TextClip: React.FC<{ clip: Clip; W: number; H: number; fps: number; noWrap?: boolean }> = ({ clip: c, W, H, fps, noWrap }) => {
   const frame = useCurrentFrame()
   const t = frame / fps
   const tx = c.text!
@@ -234,13 +235,13 @@ const TextClip: React.FC<{ clip: Clip; W: number; H: number; fps: number }> = ({
   return (
     <AbsoluteFill style={{ pointerEvents: 'none' }}>
       <div style={{
-        position: 'absolute', left: '50%', top: '50%', width: px(W * 0.82), textAlign: s.align, opacity,
+        position: 'absolute', left: '50%', top: '50%', width: noWrap ? 'max-content' : px(W * 0.82), textAlign: s.align, opacity,
         transform: `translate(-50%, -50%) translate(${c.transform.x * W}px, ${c.transform.y * H + dy}px) rotate(${c.transform.rotation}deg) scale(${scale})`,
-        fontFamily: fontStack(s.font), fontSize: px(s.size * sc), fontWeight: s.weight, color: s.color, lineHeight: s.lineSpacing, whiteSpace: 'pre-wrap',
+        fontFamily: fontStack(s.font), fontSize: px(s.size * sc), fontWeight: s.weight, color: s.color, lineHeight: s.lineSpacing, whiteSpace: noWrap ? 'pre' : 'pre-wrap',
         ...strokeCss(s.outlineWidth * sc, s.outlineColor),
         textShadow: textShadowCss(s, sc),
       }}>
-        <span style={s.box ? { background: hexA(s.boxColor, s.boxOpacity), padding: '0.12em 0.4em', borderRadius: '0.18em', boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone' } : undefined}>{content}</span>
+        <span data-text-id={c.id} style={s.box ? { background: hexA(s.boxColor, s.boxOpacity), padding: '0.12em 0.4em', borderRadius: '0.18em', boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone' } : undefined}>{content}</span>
       </div>
     </AbsoluteFill>
   )
@@ -307,7 +308,7 @@ export const CaptionLayer: React.FC<{ captions: CaptionTrack; W: number; H: numb
           if (rendered.every((x) => x === null)) return null
           return (
             <div key={li}>
-              <span style={st.box ? { background: boxPass ? hexA(st.boxColor, st.boxOpacity) : undefined, padding: st.boxPadding !== undefined ? px(st.boxPadding * sc) : '0.1em 0.4em', borderRadius: px((st.boxRadius ?? st.size * 0.2) * sc), boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone' } : undefined}>{rendered}</span>
+              <span data-caption-text={boxPass ? undefined : ''} style={st.box ? { background: boxPass ? hexA(st.boxColor, st.boxOpacity) : undefined, padding: st.boxPadding !== undefined ? px(st.boxPadding * sc) : '0.1em 0.4em', borderRadius: px((st.boxRadius ?? st.size * 0.2) * sc), boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone' } : undefined}>{rendered}</span>
             </div>
           )
         })}
@@ -356,8 +357,28 @@ export const EmojiLayer: React.FC<{ captions: CaptionTrack; W: number; H: number
 
 const CaptionsFromFrame: React.FC<{ captions: CaptionTrack; W: number; H: number; fps: number }> = ({ captions, W, H, fps }) => {
   const frame = useCurrentFrame()
-  return <><CaptionLayer captions={captions} W={W} H={H} t={frame / fps} /><EmojiLayer captions={captions} W={W} H={H} t={frame / fps} /></>
+  return <CaptionLayer captions={captions} W={W} H={H} t={frame / fps} />
 }
+const EmojiFromFrame: React.FC<{ captions: CaptionTrack; W: number; H: number; fps: number }> = ({ captions, W, H, fps }) => {
+  const frame = useCurrentFrame()
+  return <EmojiLayer captions={captions} W={W} H={H} t={frame / fps} />
+}
+
+/** The same sticker edge the export draws around the person. */
+const OutlineFilter: React.FC<{ id: string; radius: number; color: string }> = ({ id, radius, color }) => (
+  <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden>
+    <filter id={id} colorInterpolationFilters="sRGB" x="-10%" y="-10%" width="120%" height="120%">
+      <feComponentTransfer in="SourceAlpha" result="hard"><feFuncA type="discrete" tableValues="0 1" /></feComponentTransfer>
+      <feGaussianBlur in="hard" stdDeviation={radius / 2} result="soft" />
+      <feComponentTransfer in="soft" result="grown"><feFuncA type="linear" slope="40" intercept={-120 / 255} /></feComponentTransfer>
+      <feFlood floodColor={color} />
+      <feComposite in2="grown" operator="in" result="edge" />
+      <feMerge><feMergeNode in="edge" /><feMergeNode in="SourceGraphic" /></feMerge>
+    </filter>
+  </svg>
+)
+
+const outlineShadow = (r: number, color: string) => [[r, 0], [-r, 0], [0, -r], [0, r]].map(([x, y]) => `drop-shadow(${x}px ${y}px 0 ${color})`).join(' ')
 
 // ───────────────────────── composition root ─────────────────────────
 export const VirelloComposition: React.FC<CompProps> = ({ project, media }) => {
@@ -380,17 +401,40 @@ export const VirelloComposition: React.FC<CompProps> = ({ project, media }) => {
     </Sequence>
   )
 
+  const layers = behindLayers(project, visual)
+  const playing = useEditor((s) => s.playing)
+  const notOnTop = (c: Clip) => !c.onTop || isBehind(project, c)
+  const captions = project.captions && project.captions.cues.length > 0 ? project.captions : null
+  const capsBehind = captionsBehind(project)
+
   return (
     <AbsoluteFill style={{ background: project.settings.background }}>
-      <GradeDefs clips={visual} />
-      {visual.filter((c) => !c.onTop).map(picture)}
+      <GradeDefs clips={[...visual, ...layers.subjects.map((s) => s.clip)]} />
+      {layers.under.filter(notOnTop).map(picture)}
+      {layers.behind.map(picture)}
+      {texts.filter((c) => isBehind(project, c)).map((c) => <Sequence key={c.id} {...frames(c)} layout="none"><TextClip clip={c} W={W} H={H} fps={fps} noWrap /></Sequence>)}
+      {captions && capsBehind && <CaptionsFromFrame captions={captions} W={W} H={H} fps={fps} />}
+      {layers.subjects.map(({ clip: c, outline, color }) => {
+        const radius = outline * (Math.min(W, H) / 1080)
+        return (
+          <Sequence key={c.id} {...frames(c)} premountFor={fps}>
+            {radius > 0 && !playing && <OutlineFilter id={`ol-${c.id}`} radius={radius} color={color} />}
+            {/* the exact sticker edge is too slow to redraw every frame: while playing, a GPU shadow stands in for it */}
+            <AbsoluteFill style={{ filter: radius > 0 ? (playing ? outlineShadow(radius, color) : `url(#ol-${c.id})`) : undefined }}>
+              <VisualClip clip={c} media={media[c.mediaId!]} cutoutMedia={media[c.cutout!.previewMediaId]} W={W} H={H} fps={fps} muted tight />
+            </AbsoluteFill>
+          </Sequence>
+        )
+      })}
+      {layers.over.filter(notOnTop).map(picture)}
       {audio.map((c) => {
         const m = c.mediaId ? media[c.mediaId] : undefined
         return m ? <Sequence key={c.id} {...frames(c)} premountFor={Math.round(fps / 2)}><AudioClip clip={c} media={m} fps={fps} muted={!!track(c.trackId)?.muted} /></Sequence> : null
       })}
-      {texts.map((c) => <Sequence key={c.id} {...frames(c)} layout="none"><TextClip clip={c} W={W} H={H} fps={fps} /></Sequence>)}
-      {project.captions && project.captions.cues.length > 0 && <CaptionsFromFrame captions={project.captions} W={W} H={H} fps={fps} />}
-      {visual.filter((c) => c.onTop).map(picture)}
+      {texts.filter((c) => !isBehind(project, c)).map((c) => <Sequence key={c.id} {...frames(c)} layout="none"><TextClip clip={c} W={W} H={H} fps={fps} /></Sequence>)}
+      {captions && !capsBehind && <CaptionsFromFrame captions={captions} W={W} H={H} fps={fps} />}
+      {captions && <EmojiFromFrame captions={captions} W={W} H={H} fps={fps} />}
+      {visual.filter((c) => !notOnTop(c)).map(picture)}
     </AbsoluteFill>
   )
 }

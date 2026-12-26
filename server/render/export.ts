@@ -8,7 +8,9 @@ import { runFfmpeg } from '../ffmpeg'
 import { submitJob } from '../jobs'
 import { exportDir, exportsStore, HttpError, media, projects } from '../store'
 import { effectiveProject, planRender } from './build'
+import { missingSubjects } from '../../shared/behind'
 import { measureCaptions } from './measure'
+import { emScale } from './fontmetrics'
 import { measureForLoudnorm } from './loudness'
 
 export function startExport(projectId: string, optsRaw: unknown, projectOverride?: Project) {
@@ -17,6 +19,8 @@ export function startExport(projectId: string, optsRaw: unknown, projectOverride
   const project = projectOverride ?? projects.get(projectId)
   if (!project) throw new HttpError(404, 'Project not found')
   if (!project.clips.length) throw new HttpError(400, 'The timeline is empty')
+  const drawn = effectiveProject(project, opts)
+  if (missingSubjects(opts.burnCaptions ? drawn : { ...drawn, captions: null }).length) throw new HttpError(400, 'A “Behind me” item or caption covers a stretch where you are not cut out yet. Press “Cut me out” on the item, or in Captions → Templates.')
 
   const id = `exp_${nanoid(8).replace(/[^A-Za-z0-9]/g, 'x')}`
   const ext = opts.container
@@ -33,7 +37,7 @@ export function startExport(projectId: string, optsRaw: unknown, projectOverride
     try {
       ctx.message('Measuring captions…')
       const W = Math.max(2, Math.round(opts.width / 2) * 2), H = Math.max(2, Math.round(opts.height / 2) * 2)
-      const measure = await measureCaptions(effectiveProject(project, opts), { width: W, height: H, burnCaptions: opts.burnCaptions }, work, ctx.signal).catch(() => undefined)
+      const measure = await measureCaptions(effectiveProject(project, opts), { width: W, height: H, burnCaptions: opts.burnCaptions, textScale: emScale }, work, ctx.signal).catch(() => undefined)
       let loud
       if (opts.loudness != null) { ctx.message('Measuring loudness…'); loud = await measureForLoudnorm(effectiveProject(project, opts), opts, work, (mid) => media.get(mid), ctx.signal).catch(() => undefined) }
       const plan = planRender(project, opts, work, (mid) => media.get(mid), measure, { loudnormMeasured: loud })

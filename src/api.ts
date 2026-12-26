@@ -76,7 +76,7 @@ export const api = {
   ai: {
     transcribe: (b: { project: Project; clipIds?: string[]; language: string; provider: string; range?: { start: number; end: number }; verbatim?: boolean }) => req<{ job: JobInfo }>('POST', '/api/ai/transcribe', b),
     providers: () => req<{ id: string; label: string; available: boolean; note: string }[]>('GET', '/api/ai/providers'),
-    removeBackground: (b: { project: Project; clipId: string }) => req<{ job: JobInfo }>('POST', '/api/ai/remove-background', b),
+    removeBackground: (b: { project: Project; clipId: string; range?: { from: number; to: number } }) => req<{ job: JobInfo }>('POST', '/api/ai/remove-background', b),
     detect: (b: { project: Project; clipId: string }) => req<{ job: JobInfo }>('POST', '/api/ai/detect', b),
     reframe: (b: { project: Project; clipId: string; zoom?: number; subject?: 'auto' | 'face' | 'person'; smooth?: 'calm' | 'normal' | 'snappy' }) => req<{ job: JobInfo }>('POST', '/api/ai/reframe', b),
     enhance: (b: { project: Project; clipId: string }) => req<{ job: JobInfo }>('POST', '/api/ai/enhance', b),

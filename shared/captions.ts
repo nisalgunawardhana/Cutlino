@@ -120,6 +120,13 @@ export function mergeCues(a: Cue, b: Cue): Cue {
   return { id: a.id, start: a.start, end: b.end, text: `${a.text.trim()} ${b.text.trim()}`.trim(), words }
 }
 
+/** Moves or stretches a cue, keeping its word timings in the same proportions. */
+export function retimeCue(cue: Cue, start: number, end: number): Cue {
+  const k = (end - start) / Math.max(0.01, cue.end - cue.start)
+  const at = (t: number) => start + (t - cue.start) * k
+  return { ...cue, start, end, words: cue.words?.map((w) => ({ ...w, start: at(w.start), end: at(w.end) })) }
+}
+
 /** Break long raw cues (e.g. whole-paragraph segments) into subtitle-sized cues. */
 export function normaliseCues(cues: Cue[], maxChars = 42, maxDur = 6): Cue[] {
   const out: Cue[] = []

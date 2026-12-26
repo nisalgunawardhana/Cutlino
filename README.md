@@ -19,7 +19,7 @@ Production: `npm run build && npm start` (the API serves `dist/`).
 | `shared/` | Project schema (zod), **command reducer**, colour-grade maths, caption logic, presets | Used by UI, server and AI so they can never disagree |
 | `src/` | React + Zustand editor; **Remotion `<Player>`** renders the live preview | Frame-accurate multi-track preview with proxies |
 | `server/render/` | Project → FFmpeg `filter_complex` (+ libass for text/captions) | The export is produced from the **original media by FFmpeg**, never from the browser |
-| `server/vision/` | MODNet matting, YOLOv10n detection (onnxruntime-node), scene/silence/auto-enhance analysis | Real models, run server-side as cancellable jobs |
+| `server/vision/` | RVM video matting (MODNet fallback), YOLOv10n detection (onnxruntime-node), scene/silence/auto-enhance analysis | Real models, run server-side as cancellable jobs |
 | `server/ai/` | Provider abstraction for transcription (Gemini · OpenAI Whisper · whisper.cpp), Gemini assistant, image generation | Providers swap without touching the editor |
 
 Remotion was **not** pre-installed in this folder (it was empty); it is added here (`remotion`, `@remotion/player`) and used for
@@ -44,7 +44,7 @@ Multiplier-style values (`contrast: 1.15`) are normalised to the additive scale.
 - Export: H.264 / H.265 / VP9, CRF or bitrate, 24–60 fps, up to 4K, ranges, progress + cancel, error reporting, platform presets (TikTok, Reels, Shorts, YouTube HD/4K, square, 4:5)
 - Audio: volume, fades, mute, denoise (`afftdn`), voice enhance, music ducking (sidechain), mixing with limiter
 - Colour: exposure…vignette sliders, RGB curves, lift/gamma/gain wheels, `.cube` LUT, 11 cinematic presets, lighting presets, subject/background lighting, **auto-enhance** (frame analysis → editable sliders)
-- **Background removal** (MODNet soft matte + temporal smoothing → VP9-alpha preview + matte for export), replace with solid / gradient / blurred original / image / video / AI-generated image
+- **Background removal** (Robust Video Matting soft matte → 720p-class VP9-alpha preview + matte for export), replace with solid / gradient / blurred original / image / video / AI-generated image
 - Detection (YOLOv10n: people, animals, vehicles, 80 COCO classes), main-subject tracking, **auto-reframe** (smoothed moving crop; identical maths in preview and export), scene-change splitting, out-of-frame warnings, silence removal
 - Captions: provider abstraction, timeline-aware extraction (trim/speed), VAD-snapped timings, editable cue list (split/merge/regenerate section/find-replace), 9 animated templates, full styling, SRT/VTT import/export, libass burn-in. **Sinhala shaping verified** in preview and export (Noto Sans Sinhala), Sinhala is never translated or transliterated
 
@@ -78,7 +78,7 @@ Multiplier-style values (`contrast: 1.15`) are normalised to the additive scale.
 - Emoji stickers pop in with a short zoom but cannot follow the caption word by word; word-by-word captions keep their full-width box from the first word.
 - Face following uses a face detector (YuNet) and a smoothed crop; it follows ONE person (the largest, most persistent face) — no speaker switching between several people.
 - Text clips and captions always draw above all video layers. No keyframe animation of transform/colour yet.
-- Background removal: ≤ 180 s per clip, CPU speed ≈ 3× real-time on Apple silicon; hair/edge quality is MODNet's (portrait-trained), weakest on busy backdrops and non-person subjects.
+- Background removal: ≤ 600 s per clip, about real-time or faster on Apple silicon; trained on people, weakest on busy backdrops and non-person subjects.
 - Export is CPU (x264/x265/VP9); GPU encoders aren't wired (set `FFMPEG_PATH` to a build with VideoToolbox/NVENC and adapt `encoderArgs`).
 - Single-user, local-first. `VIRELLO_API_TOKEN` guards the API if you expose it; there are no accounts.
 
@@ -101,4 +101,4 @@ tsx scripts/fetch-emoji.ts            # (re)download the Twemoji PNGs into asset
 
 ## Licences to be aware of
 Remotion needs a company licence for for-profit teams of 4+ (free for individuals/small teams). `ffmpeg-static` builds are GPL (x264/x265).
-YOLOv10 weights are AGPL-3.0; MODNet is Apache-2.0; Noto/Inter/Montserrat/Poppins/Anton/Bangers fonts are OFL.
+YOLOv10 weights are AGPL-3.0; Robust Video Matting is GPL-3.0; MODNet is Apache-2.0; Noto/Inter/Montserrat/Poppins/Anton/Bangers fonts are OFL.

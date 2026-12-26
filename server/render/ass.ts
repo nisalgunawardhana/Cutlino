@@ -73,7 +73,7 @@ const styleLine = (s: StyleDef) =>
 
 const weightTag = (w: number) => `\\b${w >= 600 ? Math.round(w / 100) * 100 : w >= 500 ? 500 : 400}`
 
-export interface AssOptions { width: number; height: number; rangeStart?: number; rangeEnd?: number; burnCaptions: boolean; measure?: CaptionMeasure }
+export interface AssOptions { width: number; height: number; rangeStart?: number; rangeEnd?: number; burnCaptions: boolean; measure?: CaptionMeasure; /** per-font size factor for text clips */ textScale?: (font: string) => number }
 
 /** Ink extents of caption lines as libass really draws them (see measure.ts); lets rounded boxes hug the text. */
 export interface CaptionMeasure {
@@ -100,7 +100,7 @@ export function buildAss(p: Project, o: AssOptions): string | null {
   const cap = p.captions
   if (o.burnCaptions && cap && cap.visible && cap.cues.length) {
     const st = cap.style
-    const capStyle = captionStyleDef(st, scale)
+    const capStyle = captionStyleDef(st, scale, o.textScale)
     styles.push(capStyle)
     const pages = cuesToPages(cap.cues, st)
     const cx = W / 2 + (st.positionX ?? 0) * W
@@ -211,7 +211,8 @@ export function buildAss(p: Project, o: AssOptions): string | null {
     if (c.start + c.duration <= t0 || c.start >= t1) return
     const ts = c.text!.style
     const name = `T${i}`
-    styles.push(textStyleDef(ts, name, scale, c))
+    const def = textStyleDef(ts, name, scale, c)
+    styles.push({ ...def, size: def.size * (o.textScale?.(ts.font) ?? 1) })
     const x = W / 2 + c.transform.x * W
     const y = H / 2 + c.transform.y * H
     const an = ts.align === 'left' ? 4 : ts.align === 'right' ? 6 : 5
@@ -299,9 +300,9 @@ export function captionProbe(p: Project, o: AssOptions): { ass: string; texts: s
   for (const page of cuesToPages(cap.cues, st)) for (const line of page.lines) keys.add(captionLineText(line, st, scale))
   const refs = ['ÅgÇ|', 'ශ්‍රීඉgÅ']
   const texts = [...refs.map((r) => fontRuns(st.uppercase ? r.toLocaleUpperCase() : r, st.font, (st.letterSpacing ?? 0) * scale)), ...keys]
-  const def = { ...captionStyleDef(st, scale), borderStyle: 1 as const, outline: 0, shadow: 0, primary: '&H00FFFFFF', secondary: '&H00FFFFFF', alignment: 2 }
+  const def = { ...captionStyleDef(st, scale, o.textScale), borderStyle: 1 as const, outline: 0, shadow: 0, primary: '&H00FFFFFF', secondary: '&H00FFFFFF', alignment: 2 }
   const even = (x: number) => Math.max(2, Math.round(x / 2) * 2)
-  const canvas = { w: even(o.width * 2), h: even(Math.max(64, st.size * scale * 3.2)) }
+  const canvas = { w: even(o.width * 2), h: even(Math.max(64, st.size * scale * (o.textScale?.(st.font) ?? 1) * 3.2)) }
   const anchor = `\\an2\\pos(${canvas.w / 2},${Math.round(canvas.h * 0.72)})${weightTag(st.weight)}\\bord0\\shad0\\blur0`
   const ass = [
     '[Script Info]', 'ScriptType: v4.00+', `PlayResX: ${canvas.w}`, `PlayResY: ${canvas.h}`, 'WrapStyle: 2', 'ScaledBorderAndShadow: yes', '',
@@ -312,10 +313,10 @@ export function captionProbe(p: Project, o: AssOptions): { ass: string; texts: s
   return { ass, texts, canvas }
 }
 
-function captionStyleDef(st: CaptionStyle, scale: number): StyleDef {
+function captionStyleDef(st: CaptionStyle, scale: number, textScale?: AssOptions['textScale']): StyleDef {
   const karaoke = st.animation === 'karaoke'
   return {
-    name: 'Caption', font: st.font, size: st.size * scale,
+    name: 'Caption', font: st.font, size: st.size * scale * (textScale?.(st.font) ?? 1),
     primary: karaoke ? assColor(st.highlightColor) : assColor(st.color),
     secondary: assColor(st.color),
     outlineColor: assColor(st.outlineColor),

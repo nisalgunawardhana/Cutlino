@@ -1,69 +1,108 @@
-import React from 'react'
-import type { Clip, Project } from '@shared/types'
-import { clipEnd } from '@shared/timeline'
+import React, { useEffect, useState } from 'react'
+import type { Project } from '@shared/types'
+import { snapAxis } from '@shared/position'
 import { useEditor } from '../store/editor'
-import { fitBox } from '../composition/Composition'
+import { stageItems, type StageItem } from '../lib/stage'
 
 const SNAP_PX = 7
 
-/** Click a picture on the preview to select it, drag to move it, drag a corner to resize it. */
-export const PreviewHandles: React.FC<{ project: Project; scale: number }> = ({ project, scale }) => {
-  const media = useEditor((s) => s.media)
-  const playhead = useEditor((s) => s.playhead)
+/** Click anything on the preview to select it, drag to move it, drag a corner to resize it. */
+export const PreviewHandles: React.FC<{ project: Project }> = ({ project }) => {
   const playing = useEditor((s) => s.playing)
-  const selection = useEditor((s) => s.selection)
-  if (playing) return null
-  const { width: W, height: H } = project.settings
-  const order = new Map(project.tracks.map((t, i) => [t.id, i]))
-  const visible = project.clips
-    .filter((c) => (c.type === 'video' || c.type === 'image') && !c.reframe && playhead >= c.start && playhead < clipEnd(c))
-    .filter((c) => { const t = project.tracks.find((x) => x.id === c.trackId); return t && !t.hidden && !t.locked })
-    .sort((a, b) => Number(!!a.onTop) - Number(!!b.onTop) || order.get(a.trackId)! - order.get(b.trackId)!)
+  const [items, setItems] = useState<StageItem[]>([])
+  const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null })
 
-  const start = (e: React.PointerEvent, c: Clip, resize: boolean, box: { w: number; h: number }) => {
+  // text and captions are sized by the browser, so follow what is actually drawn
+  useEffect(() => {
+    if (playing) return
+    let raf = 0, last = ''
+    const tick = () => {
+      const next = stageItems(project)
+      const sig = JSON.stringify(next.map((i) => [i.key, i.selected, i.rotation, ...[i.x, i.y, i.w, i.h].map((n) => n.toFixed(4))]))
+      if (sig !== last) { last = sig; setItems(next) }
+      raf = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => cancelAnimationFrame(raf)
+  }, [project, playing])
+  const [edit, setEdit] = useState<{ item: StageItem; cueId?: string; value: string } | null>(null)
+  if (playing) return null
+
+  const openEditor = (item: StageItem) => {
+    const t = useEditor.getState().playhead
+    if (item.kind === 'text') setEdit({ item, value: project.clips.find((c) => c.id === item.key)!.text!.content })
+    else if (item.kind === 'captions') {
+      const cue = project.captions!.cues.find((q) => t >= q.start && t < q.end)
+      if (cue) setEdit({ item, cueId: cue.id, value: cue.text })
+    }
+  }
+  const commit = () => {
+    if (!edit) return
+    const { item, cueId, value } = edit
+    setEdit(null)
+    if (!value.trim()) return
+    useEditor.getState().mutate((p) => {
+      if (cueId) {
+        const cue = p.captions?.cues.find((q) => q.id === cueId)
+        return !cue || cue.text === value ? p : { ...p, captions: { ...p.captions!, cues: p.captions!.cues.map((q) => (q.id === cueId ? { ...q, text: value, words: undefined } : q)) } }
+      }
+      const clip = p.clips.find((c) => c.id === item.key)
+      return !clip?.text || clip.text.content === value ? p : { ...p, clips: p.clips.map((c) => (c.id === item.key ? { ...c, text: { ...c.text!, content: value } } : c)) }
+    })
+  }
+
+  const start = (e: React.PointerEvent, item: StageItem, resize: boolean) => {
     if (e.button !== 0) return
     e.preventDefault(); e.stopPropagation()
     const s = useEditor.getState()
-    s.select([c.id])
+    if (item.kind === 'captions') { s.select([]); useEditor.setState({ captionsPicked: true }) } else s.select([item.key])
     const frame = (e.currentTarget as HTMLElement).closest('.preview-frame')!.getBoundingClientRect()
-    const tr = c.transform
-    const cx = frame.left + (0.5 + tr.x) * W * scale, cy = frame.top + (0.5 + tr.y) * H * scale
+    const cx = frame.left + (0.5 + item.x) * frame.width, cy = frame.top + (0.5 + item.y) * frame.height
     const d0 = Math.max(1, Math.hypot(e.clientX - cx, e.clientY - cy))
     const x0 = e.clientX, y0 = e.clientY
     let moved = false
     const onMove = (ev: PointerEvent) => {
       if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return
       if (!moved) { moved = true; s.beginTxn() }
-      let next: Partial<Clip['transform']>
-      if (resize) next = { scale: Math.min(10, Math.max(0.05, (tr.scale * Math.hypot(ev.clientX - cx, ev.clientY - cy)) / d0)) }
-      else {
-        // snap to the centre and to the edges of the frame
-        const snap = (v: number, size: number, canvas: number) => {
-          const edge = 0.5 - size / canvas / 2
-          return [0, edge, -edge].find((t) => Math.abs(v - t) * canvas * scale < SNAP_PX) ?? v
-        }
-        next = { x: snap(tr.x + (ev.clientX - x0) / (W * scale), box.w, W), y: snap(tr.y + (ev.clientY - y0) / (H * scale), box.h, H) }
+      if (resize) {
+        const k = Math.hypot(ev.clientX - cx, ev.clientY - cy) / d0
+        s.mutate((p) => item.resize(p, k), { history: false })
+        return
       }
-      s.mutate((p) => ({ ...p, clips: p.clips.map((x) => (x.id === c.id ? { ...x, transform: { ...x.transform, ...next } } : x)) }), { history: false })
+      let dx = (ev.clientX - x0) / frame.width, dy = (ev.clientY - y0) / frame.height
+      // Shift keeps the drag straight
+      if (ev.shiftKey) { if (Math.abs(ev.clientX - x0) > Math.abs(ev.clientY - y0)) dy = 0; else dx = 0 }
+      // ⌘ / Ctrl moves freely, without snapping
+      const free = ev.metaKey || ev.ctrlKey
+      const sx = snapAxis(item.x + dx, item.w, free ? 0 : SNAP_PX / frame.width)
+      const sy = snapAxis(item.y + dy, item.h, free ? 0 : SNAP_PX / frame.height)
+      setGuides({ x: sx.guide, y: sy.guide })
+      s.mutate((p) => item.move(p, sx.value - item.x, sy.value - item.y), { history: false })
     }
-    const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); if (moved) s.endTxn() }
-    window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp)
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp)
+      setGuides({ x: null, y: null })
+      if (moved) s.endTxn()
+    }
+    window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp)
   }
 
+  const pct = (n: number) => `${n * 100}%`
   return (
     <div className="pv-handles">
-      {visible.map((c) => {
-        const m = media[c.mediaId ?? '']
-        const { bw, bh } = fitBox(m?.width || W, m?.height || H, W, H, c)
-        const selected = selection.includes(c.id)
-        return (
-          <div key={c.id} data-id={c.id} className={`pv-box ${selected ? 'selected' : ''}`} title={c.name}
-            style={{ left: ((0.5 + c.transform.x) * W - bw / 2) * scale, top: ((0.5 + c.transform.y) * H - bh / 2) * scale, width: bw * scale, height: bh * scale, transform: `rotate(${c.transform.rotation}deg)` }}
-            onPointerDown={(e) => start(e, c, false, { w: bw, h: bh })}>
-            {selected && ['nw', 'ne', 'sw', 'se'].map((h) => <span key={h} className={`crop-handle ${h}`} data-handle={h} onPointerDown={(e) => start(e, c, true, { w: bw, h: bh })} />)}
-          </div>
-        )
-      })}
+      {items.map((i) => (
+        <div key={i.key} data-id={i.key} data-kind={i.kind} className={`pv-box ${i.selected ? 'selected' : ''}`} title={i.name}
+          style={{ left: pct(0.5 + i.x - i.w / 2), top: pct(0.5 + i.y - i.h / 2), width: pct(i.w), height: pct(i.h), transform: `rotate(${i.rotation}deg)` }}
+          onPointerDown={(e) => start(e, i, false)} onDoubleClick={() => openEditor(i)}>
+          {i.selected && ['nw', 'ne', 'sw', 'se'].map((h) => <span key={h} className={`crop-handle ${h}`} data-handle={h} onPointerDown={(e) => start(e, i, true)} />)}
+        </div>
+      ))}
+      {edit && <textarea className="pv-edit" autoFocus spellCheck value={edit.value} rows={edit.value.split('\n').length + 1}
+        style={{ left: pct(0.5 + edit.item.x), top: pct(0.5 + edit.item.y) }}
+        onPointerDown={(e) => e.stopPropagation()} onFocus={(e) => e.target.select()} onBlur={commit} onChange={(e) => setEdit({ ...edit, value: e.target.value })}
+        onKeyDown={(e) => { if (e.key === 'Escape') setEdit(null); else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commit() } }} />}
+      {guides.x !== null && <div className="pv-guide v" style={{ left: pct(guides.x) }} />}
+      {guides.y !== null && <div className="pv-guide h" style={{ top: pct(guides.y) }} />}
     </div>
   )
 }
