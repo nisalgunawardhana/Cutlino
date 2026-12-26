@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import { Router, type Request, type Response, type NextFunction } from 'express'
 import multer from 'multer'
 import { rmSync } from 'node:fs'

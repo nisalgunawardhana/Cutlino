@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * “Behind me” needs the person cut out. Rather than each button starting that itself, this watches the project and cuts
  * whatever is missing — however it got switched on: toggle, template, drag and drop, AI assistant, or a new caption.

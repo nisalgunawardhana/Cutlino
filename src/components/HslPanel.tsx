@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React, { useState } from 'react'
 import type { ColorGrade, HslBand } from '@shared/types'
 import { HSL_BANDS } from '@shared/effects'

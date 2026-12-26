@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** Object / person detection with YOLOv10n (ONNX, NMS-free end-to-end output [1,300,6]). */
 import { getSession, ort } from './ort'
 import { rgbFrames } from './frames'

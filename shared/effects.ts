@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * Effect maths shared by the live preview and the FFmpeg export, so both draw the same thing:
  * keyframes, chroma key, masks, per-colour (HSL) correction, cross-dissolves and clipboard helpers.

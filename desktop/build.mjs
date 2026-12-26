@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 // Makes the installers.  npm run dist            → for the computer you are on
 //                        npm run dist -- win     → Windows (x64) installer
 //                        npm run dist -- mac     → macOS (this processor) disk image; only on a Mac
@@ -29,16 +31,18 @@ rmSync(stage, { recursive: true, force: true })
 mkdirSync(stage, { recursive: true })
 for (const dir of ['dist', 'fonts', 'models', 'assets', 'desktop']) cpSync(join(root, dir), join(stage, dir), { recursive: true, filter: (f) => !f.endsWith('build.mjs') })
 
+for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) cpSync(join(root, f), join(stage, f))
+
 // these three carry programs or native code, so they are installed for the target; everything else is bundled
 const native = ['ffmpeg-static', '@ffprobe-installer/ffprobe', 'onnxruntime-node']
 await bundle({
   entryPoints: { server: join(root, 'server/index.ts'), mcp: join(root, 'server/mcp.ts') },
   outdir: join(stage, 'dist-server'), outExtension: { '.js': '.mjs' }, bundle: true, platform: 'node', format: 'esm', target: 'node22',
   external: native, logLevel: 'warning',
-  banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
+  banner: { js: "/*! Copyright (c) 2026 Nisal Gunawardhana. All rights reserved. See LICENSE. */\nimport { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
 })
 writeFileSync(join(stage, 'package.json'), JSON.stringify({
-  name: pkg.name, productName: 'Virello Studio', version: pkg.version, description: 'Video editor', author: 'Virello Studio', type: 'module', main: 'desktop/main.mjs',
+  name: pkg.name, productName: 'Cutlino', version: pkg.version, description: 'Video editor', author: 'Cutlino', type: 'module', main: 'desktop/main.mjs',
   // the exact versions this project is tested with
   dependencies: Object.fromEntries(native.map((n) => [n, JSON.parse(readFileSync(join(root, 'node_modules', n, 'package.json'), 'utf8')).version])),
 }, null, 2))
@@ -65,15 +69,16 @@ await pack({
   [arch]: true,
   publish: 'never',
   config: {
-    appId: 'studio.virello.app', productName: 'Virello Studio', asar: false, npmRebuild: false,
+    appId: 'studio.cutlino.app', productName: 'Cutlino', asar: false, npmRebuild: false,
     electronVersion: JSON.parse(readFileSync(join(root, 'node_modules/electron/package.json'), 'utf8')).version,
     directories: { output: join(root, 'release'), buildResources: join(root, 'desktop', 'icon') },
+    copyright: 'Copyright © 2026 Nisal Gunawardhana. All rights reserved.',
     files: ['**/*'],
     // the default Windows installer compiler is Intel-only and fails on an Apple Silicon Mac without Rosetta
     ...(host === 'mac' && process.arch === 'arm64' ? { toolsets: { nsis: '1.2.1' } } : {}),
-    artifactName: 'Virello-Studio-${version}-${os}-${arch}.${ext}',
+    artifactName: 'Cutlino-${version}-${os}-${arch}.${ext}',
     // "-" = signed for this computer only (no paid Apple certificate)
-    mac: { target: 'dmg', identity: '-', hardenedRuntime: false, category: 'public.app-category.video', extendInfo: { NSMicrophoneUsageDescription: 'Virello Studio records your voiceover.' } },
+    mac: { target: 'dmg', identity: '-', hardenedRuntime: false, category: 'public.app-category.video', extendInfo: { NSMicrophoneUsageDescription: 'Cutlino records your voiceover.' } },
     win: { target: 'nsis' },
     nsis: { oneClick: false, allowToChangeInstallationDirectory: true },
     linux: { target: 'AppImage', category: 'AudioVideo' },

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import { describe, expect, it } from 'vitest'
 import { compileGrade, gradeToFfmpeg, monotoneCurve, toneCurveFn } from '../shared/grade'
 import { COLOR_PRESETS } from '../shared/presets'

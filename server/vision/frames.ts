@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import { spawn } from 'node:child_process'
 import { FFMPEG } from '../ffmpeg'
 

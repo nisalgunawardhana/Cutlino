@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * Positioning maths shared by everything that can be placed on the preview.
  * A position is the centre of the item as an offset from the frame centre, in fractions of the frame (0 = centred).

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * CSS sizes a font by its em square; libass sizes it by ascender + descender. This returns the factor that makes an
  * ASS font size draw glyphs as large as the browser preview does (read from the font's `head` and `OS/2` tables).

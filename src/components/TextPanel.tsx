@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React, { useState } from 'react'
 import { defaultTextStyle, uid, type Clip, type TextAnimation, type TextStyle } from '@shared/types'
 import { fitFontSize } from '@shared/textfit'

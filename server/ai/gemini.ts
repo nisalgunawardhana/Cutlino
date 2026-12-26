@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import { GoogleGenAI, type Schema } from '@google/genai'
 import { env } from '../config'
 import { HttpError } from '../store'

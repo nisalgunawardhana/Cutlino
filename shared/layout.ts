@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * Screen layouts for an item placed above the main video: split screen, picture-in-picture, full.
  * Split layouts also move the main video into the other half, only for the time the item is on screen.

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** Inspector sections for animation, background, keying, masks, speed tricks, tone and blur areas. */
 import React, { useState } from 'react'
 import { defaultBackdrop, type Clip, type KeyProp, type Mask, type Region } from '@shared/types'

@@ -1,4 +1,7 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React, { useEffect, useState } from 'react'
+import logo from '../assets/logo.png'
 import { useEditor, type Workspace } from '../store/editor'
 import { useAutosave, useShortcuts, SHORTCUTS } from '../lib/hooks'
 import { Preview } from './Preview'
@@ -122,7 +125,7 @@ const TopBar: React.FC<{ onHelp: () => void }> = ({ onHelp }) => {
           <button className="btn primary" onClick={keepMine}>Keep this one</button>
         </div>
       </Modal>}
-      <div className="logo" onClick={() => { location.hash = '#/' }} title="All projects"><i>V</i>Virello</div>
+      <div className="logo" onClick={() => { location.hash = '#/' }} title="All projects"><img src={logo} alt="" />Cutlino</div>
       <span className="faint">/</span>
       {editing
         ? <input className="input" autoFocus style={{ width: 220 }} value={name} onChange={(e) => setName(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} />

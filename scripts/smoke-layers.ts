@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 // Renders every layer preset over a photo-like test frame through the real export compiler, and a stack of blend modes.
 // Usage: VIRELLO_DATA_DIR=<dir> tsx scripts/smoke-layers.ts <outdir> [source.mp4]
 import { copyFileSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'

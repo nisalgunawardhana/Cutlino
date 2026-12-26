@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 // Runs the REAL assistant (Gemini) against a synthetic project and checks that its answers parse and apply.
 // Sends only a generated test pattern + fake transcript — no user media. Needs GEMINI_API_KEY in .env.
 // Usage: tsx --env-file=.env scripts/smoke-assistant.ts <outdir>   (VIRELLO_DATA_DIR=<scratch dir> recommended)

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React from 'react'
 const I = (d: React.ReactNode, vb = 24): React.FC<{ size?: number }> => ({ size }) => (
   <svg viewBox={`0 0 ${vb} ${vb}`} width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{d}</svg>

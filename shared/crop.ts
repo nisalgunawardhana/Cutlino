@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** Crop-box geometry. Crop = fraction cut from each edge; CropRect = the part that is kept. Both are relative to the source frame (0..1). */
 export interface Crop { l: number; t: number; r: number; b: number }
 export interface CropRect { x: number; y: number; w: number; h: number }

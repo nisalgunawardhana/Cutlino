@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * Cut-outs are expensive, so one that was made is never made again: before a job starts, look for a saved cut-out of the
  * same footage that covers the requested stretch — after a reload, an undo, in a copied project or a different one.

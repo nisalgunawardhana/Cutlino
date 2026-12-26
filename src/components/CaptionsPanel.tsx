@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React, { useEffect, useRef, useState } from 'react'
 import type { CaptionStyle, CaptionTrack, Cue } from '@shared/types'
 import { uid } from '@shared/types'

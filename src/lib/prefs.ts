@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import { useCallback, useState } from 'react'
 
 /** Small per-browser preference (localStorage, always safe to fail). */

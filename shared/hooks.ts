@@ -1,8 +1,10 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import type { TitleStyleId } from './viral'
 /**
  * Short-form video "hooks" and one-click style packs.
  *
- * A hook is whatever happens in the first ~3 seconds to stop the scroll. Virello builds hooks from
+ * A hook is whatever happens in the first ~3 seconds to stop the scroll. Cutlino builds hooks from
  * three real, editable ingredients (never a black box):
  *   1. a text promise on screen (animated title from a template below),
  *   2. a pattern interrupt (punch-in zoom on the opening seconds and/or a white flash),

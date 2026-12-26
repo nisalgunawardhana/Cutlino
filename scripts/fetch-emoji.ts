@@ -1,4 +1,6 @@
-// Downloads the Twemoji PNGs (CC-BY 4.0, https://github.com/jdecked/twemoji) for every emoji Virello can show.
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
+// Downloads the Twemoji PNGs (CC-BY 4.0, https://github.com/jdecked/twemoji) for every emoji Cutlino can show.
 // Usage: tsx scripts/fetch-emoji.ts   (idempotent)
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'

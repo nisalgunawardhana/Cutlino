@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { dryRun, describeCommand, isJobCommand } from '@shared/commands'
 import { api, type AgentStatus, type ChatProvider, type Health } from '../api'
@@ -5,9 +7,10 @@ import { useEditor } from '../store/editor'
 import { useChat, type ChatMsg } from '../store/chat'
 import { ensureSfx, runJobCommand } from '../lib/aiJobs'
 import * as Ic from './icons'
+import logo from '../assets/logo.png'
 
 const PROVIDERS: { id: ChatProvider; name: string; by: string }[] = [
-  { id: 'gemini', name: 'Virello', by: 'Gemini key' },
+  { id: 'gemini', name: 'Cutlino', by: 'Gemini key' },
   { id: 'claude', name: 'Claude', by: 'Your account' },
   { id: 'codex', name: 'ChatGPT', by: 'Your account' },
 ]
@@ -18,7 +21,7 @@ const Logo: React.FC<{ id: ChatProvider; size?: number }> = ({ id, size = 28 }) 
   const [missing, setMissing] = useState(false)
   return (
     <span className={`ai-logo ${id}`} style={{ width: size, height: size, fontSize: size * 0.48 }} aria-hidden>
-      {id === 'gemini' ? 'V' : missing ? nameOf(id)[0] : <img src={`/api/ai/agents/${id}/logo`} alt="" onError={() => setMissing(true)} />}
+      {id === 'gemini' ? <img src={logo} alt="" /> : missing ? nameOf(id)[0] : <img src={`/api/ai/agents/${id}/logo`} alt="" onError={() => setMissing(true)} />}
     </span>
   )
 }
@@ -118,8 +121,8 @@ const ConnectApps: React.FC = () => {
   const apps = [
     { id: 'desktop', logo: 'claude' as const, name: 'Claude Desktop', hint: 'The Claude app on your computer', text: cfg.claudeDesktop, copy: 'Copy settings', steps: [
       <>Open <b>Settings → Developer → Edit Config</b>. The file is <span className="kbd">{cfg.claudeDesktopFile}</span>.</>,
-      <>Paste this. If the file already has <span className="kbd">mcpServers</span>, add only the <span className="kbd">virello-studio</span> part inside it.</>,
-      <>Quit and reopen Claude Desktop, then ask: “list my Virello projects”.</>,
+      <>Paste this. If the file already has <span className="kbd">mcpServers</span>, add only the <span className="kbd">cutlino</span> part inside it.</>,
+      <>Quit and reopen Claude Desktop, then ask: “list my Cutlino projects”.</>,
     ] },
     { id: 'code', logo: 'claude' as const, name: 'Claude Code', hint: 'In your terminal', text: cfg.claudeCode, copy: 'Copy command', steps: [<>Run this once in a terminal, then start Claude Code.</>] },
     { id: 'codex', logo: 'codex' as const, name: 'Codex', hint: 'ChatGPT’s coding app', text: cfg.codex, copy: 'Copy command', steps: [<>Run this once in a terminal, then start Codex.</>] },

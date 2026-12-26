@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import type { ColorGrade } from '../../shared/types'
 import { FFMPEG, run } from '../ffmpeg'
 import { rgbFrames } from './frames'

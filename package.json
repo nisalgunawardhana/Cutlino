@@ -1,7 +1,11 @@
 {
-  "name": "virello-studio",
+  "name": "cutlino",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "Nisal Gunawardhana",
+  "repository": { "type": "git", "url": "git+https://github.com/nisalgunawardhana/cutlino.git" },
+  "homepage": "https://github.com/nisalgunawardhana/cutlino#readme",
   "type": "module",
   "engines": {
     "node": ">=22.12"

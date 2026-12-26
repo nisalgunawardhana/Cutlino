@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** Decorative frames around a clip. One pixel painter is used by both the preview and the export, so they match exactly. */
 export const FRAME_STYLES = ['border', 'window', 'phone', 'card', 'gradient', 'glow'] as const
 export type FrameStyle = (typeof FRAME_STYLES)[number]

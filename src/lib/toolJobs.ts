@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** Editing actions that need the server: freeze frame, reverse, background and face blur. */
 import { api } from '../api'
 import { useEditor } from '../store/editor'

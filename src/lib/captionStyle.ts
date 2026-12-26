@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** Applying caption templates, from a click or a drop on the preview. */
 import { useEditor } from '../store/editor'
 

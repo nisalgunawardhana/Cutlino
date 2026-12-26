@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** Two-pass loudness normalisation: pass 1 measures the real mix, pass 2 (inside the export graph) applies an exact linear gain. */
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'

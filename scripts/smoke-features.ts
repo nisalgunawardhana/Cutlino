@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 // Exercises every filter path of the export compiler and checks FFmpeg accepts the graph.
 // Usage: VIRELLO_DATA_DIR=<dir> tsx scripts/smoke-features.ts <outdir>
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'

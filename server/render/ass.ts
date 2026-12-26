@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * ASS (libass) generation for burned-in captions and text overlays.
  * libass uses HarfBuzz shaping, so Sinhala conjuncts / vowel signs render correctly

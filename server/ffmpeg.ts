@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import { spawn, type ChildProcess } from 'node:child_process'
 import ffmpegPath from 'ffmpeg-static'
 import ffprobe from '@ffprobe-installer/ffprobe'

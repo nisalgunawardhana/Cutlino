@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import type { Clip, Cue, Cutout, MediaAsset, Project } from '@shared/types'
 import { defaultCaptionStyle } from '@shared/presets'
 import { clipEnd, clipsOnTrack, wouldOverlap } from '@shared/timeline'

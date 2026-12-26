@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * Colour-grade maths shared by the live preview (SVG filters) and the FFmpeg export
  * (colorchannelmixer + curves + unsharp + vignette). Both consumers evaluate the *same*

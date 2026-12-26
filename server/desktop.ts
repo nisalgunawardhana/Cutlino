@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** What differs when the server runs inside the installed Mac or Windows app (started by desktop/main.mjs). */
 import { realpathSync } from 'node:fs'
 import { delimiter, join, resolve } from 'node:path'

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** Everything that can be moved on the preview — pictures, text and captions — behind one interface. */
 import type { Clip, MediaAsset, Project } from '@shared/types'
 import { clipEnd } from '@shared/timeline'

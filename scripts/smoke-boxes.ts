@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 // Renders rounded caption boxes, keyword colours and emoji stickers through the real export compiler and saves stills.
 // Usage: VIRELLO_DATA_DIR=<dir> tsx scripts/smoke-boxes.ts <outdir> [presetId…]
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'

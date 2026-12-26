@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import { Router } from 'express'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -269,10 +271,10 @@ ai.get('/mcp-config', wrap((_req, res) => {
   const flags = DESKTOP_EXE ? Object.entries(vars).map(([k, v]) => `--env ${k}="${v}" `).join('') : ''
   const shell = [command, ...args].map((a) => `"${a}"`).join(' ')
   res.json({
-    claudeDesktop: JSON.stringify({ mcpServers: { 'virello-studio': { command, args, ...(Object.keys(vars).length ? { env: vars } : {}) } } }, null, 2),
+    claudeDesktop: JSON.stringify({ mcpServers: { 'cutlino': { command, args, ...(Object.keys(vars).length ? { env: vars } : {}) } } }, null, 2),
     claudeDesktopFile: process.platform === 'win32' ? '%APPDATA%\\Claude\\claude_desktop_config.json' : '~/Library/Application Support/Claude/claude_desktop_config.json',
-    claudeCode: `claude mcp add virello-studio ${flags}-- ${shell}`,
-    codex: `codex mcp add virello-studio ${flags}-- ${shell}`,
+    claudeCode: `claude mcp add cutlino ${flags}-- ${shell}`,
+    codex: `codex mcp add cutlino ${flags}-- ${shell}`,
   })
 }))
 
@@ -281,7 +283,7 @@ function saved(id: string) {
   if (!p) throw new HttpError(404, 'Project not found')
   return p
 }
-ai.get('/guide', wrap((_req, res) => res.json({ guide: `${SYSTEM}\n\nFrom an outside app: send the commands with apply_edits (no {"message"} wrapper). Job actions cannot be run from outside; ask the user to run them in Virello Studio.` })))
+ai.get('/guide', wrap((_req, res) => res.json({ guide: `${SYSTEM}\n\nFrom an outside app: send the commands with apply_edits (no {"message"} wrapper). Job actions cannot be run from outside; ask the user to run them in Cutlino.` })))
 ai.get('/projects/:id/context', wrap(async (req, res) => res.json((await projectContext(saved(pid(req)))).state)))
 ai.get('/projects/:id/frames', wrap(async (req, res) => {
   const p = saved(pid(req))

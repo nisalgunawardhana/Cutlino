@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 // End-to-end check of "follow the speaker's face": builds a landscape clip where the speaker drifts left↔right, runs the
 // real /api/ai/reframe job against a running API server, exports 9:16 and saves stills so the framing can be inspected.
 // Usage: PORT=8799 VIRELLO_DATA_DIR=<dir> tsx server/index.ts &   then   tsx scripts/smoke-vertical.ts <source-portrait.mp4> <outdir> [port]

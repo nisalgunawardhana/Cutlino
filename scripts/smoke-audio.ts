@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 // Verifies the audio clean-up chain with real speech + added noise: RNNoise (arnndn), leveler (dynaudnorm) and master loudness (loudnorm).
 // Usage: VIRELLO_DATA_DIR=<dir> tsx scripts/smoke-audio.ts <speech-source.mp4> <outdir>
 import { mkdirSync, writeFileSync } from 'node:fs'

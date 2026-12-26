@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 // End-to-end smoke test of the export engine on synthetic media. Usage: VIRELLO_DATA_DIR=/tmp/x tsx scripts/smoke-render.ts <outdir>
 import { mkdirSync, writeFileSync, symlinkSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -34,11 +36,11 @@ p = applyCommand(p, { action: 'apply_preset', target: p.clips[0].id, preset: 'te
 p = applyCommand(p, { action: 'set_transform', target: p.clips[0].id, settings: { fit: 'cover' } }, ctx)
 p = applyCommand(p, { action: 'add_transition', target: p.clips[1].id, type: 'fade', duration: 0.5, edge: 'in' }, ctx)
 p = applyCommand(p, { action: 'add_transition', target: p.clips[2].id, type: 'slide-left', duration: 0.5, edge: 'in' }, ctx)
-p = applyCommand(p, { action: 'add_text', content: 'Virello Studio ✦', start: 0.5, duration: 3, style: { ...defaultTextStyle(), size: 90 } }, ctx)
+p = applyCommand(p, { action: 'add_text', content: 'Cutlino ✦', start: 0.5, duration: 3, style: { ...defaultTextStyle(), size: 90 } }, ctx)
 p = applyCommand(p, { action: 'set_audio', target: p.clips.find((c) => c.type === 'audio')!.id, settings: { volume: 0.4, duck: true, role: 'music', fadeOut: 1 } }, ctx)
 p.captions = { language: 'si', provider: 'test', visible: true, style: { ...CAPTION_PRESETS.find((x) => x.id === 'sinhala-social')!.style }, cues: [
   { id: 'q1', start: 0.2, end: 2.2, text: 'ආයුබෝවන් මම ඔබට සුබ පැතුම් එවනවා' },
-  { id: 'q2', start: 2.4, end: 4.5, text: 'Hello everyone, මෙය Virello Studio එකකි' },
+  { id: 'q2', start: 2.4, end: 4.5, text: 'Hello everyone, මෙය Cutlino එකකි' },
   { id: 'q3', start: 4.6, end: 6.8, text: 'ශ්‍රී ලංකාවේ සුන්දර දසුන් බලන්න' },
 ] }
 const opts = { ...exportPresetFor('shorts'), width: 540, height: 960, crf: 24 }

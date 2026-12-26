@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React, { useCallback, useEffect, useRef } from 'react'
 import { chromaMath, hslLut, spillMatrix, LUT_SIZE } from '@shared/effects'
 import type { Chroma, ColorGrade } from '@shared/types'

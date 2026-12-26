@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import { copyFileSync, mkdirSync, renameSync, readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { nanoid } from 'nanoid'

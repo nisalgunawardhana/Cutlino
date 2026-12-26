@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import { create } from 'zustand'
 import type { ExportRecord, MediaAsset, Project } from '@shared/types'
 import { applyCommand, CommandError, isJobCommand, type Command, type CommandContext, type PureCommand } from '@shared/commands'

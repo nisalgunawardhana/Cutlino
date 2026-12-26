@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React, { useState } from 'react'
 import { AUTOCUT_LEVELS, HOOK_LINES, HOOK_TEMPLATES, STYLE_PACKS, hookTemplateById, stylePackById, type PackPlatform, type StylePack } from '@shared/hooks'
 import { platformById } from '@shared/formats'

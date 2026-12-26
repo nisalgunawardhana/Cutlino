@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * Layer order. Video tracks are the layers: a later track in `project.tracks` is drawn on top.
  * The main track is never a destination — its clips are magnetic and would be re-packed.

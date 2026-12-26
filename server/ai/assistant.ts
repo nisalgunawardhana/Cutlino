@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import { spawn } from 'node:child_process'
 import { AssistantResponseSchema, dryRun, isJobCommand, parseCommands, type Command } from '../../shared/commands'
 import { COLOR_PRESETS, CAPTION_PRESETS, LIGHTING_PRESETS, FONT_FAMILIES } from '../../shared/presets'
@@ -12,7 +14,7 @@ import { ensureSfxLibrary } from '../sfx'
 import { geminiJSON, type InlinePart } from './gemini'
 import { agentJSON, type AgentId } from './agents'
 
-export const SYSTEM = `You are the editing copilot inside Virello Studio, a professional video editor.
+export const SYSTEM = `You are the editing copilot inside Cutlino, a professional video editor.
 You do NOT write code and you never execute anything. You translate the user's request into a short list of structured editing COMMANDS that the application validates and applies, and a brief friendly explanation.
 
 Rules

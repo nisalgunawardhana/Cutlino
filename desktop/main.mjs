@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** The desktop app: starts the editor's own server in a helper process and shows it in a window. */
 import { app, BrowserWindow, desktopCapturer, dialog, session, shell, utilityProcess } from 'electron'
 import { createServer } from 'node:net'
@@ -23,12 +25,12 @@ async function startServer() {
   writeFileSync(log, '')
   const port = (await free(PREFERRED_PORT)) ?? (await free(0))
   server = utilityProcess.fork(join(root, 'dist-server', 'server.mjs'), [], {
-    stdio: 'pipe', serviceName: 'Virello server',
+    stdio: 'pipe', serviceName: 'Cutlino server',
     env: { ...process.env, PATH: await fullPath(), PORT: String(port), VIRELLO_DATA_DIR: data, VIRELLO_DESKTOP_EXE: process.execPath, VIRELLO_KEY_SECRET: keySecret(app.getPath('userData')) },
   })
   for (const stream of [server.stdout, server.stderr]) stream?.on('data', (d) => appendFileSync(log, d))
   let dead = false
-  server.once('exit', () => { dead = true; if (!quitting && win) { dialog.showErrorBox('Virello Studio', `The editor stopped working. Details are in:\n${log}`); app.quit() } })
+  server.once('exit', () => { dead = true; if (!quitting && win) { dialog.showErrorBox('Cutlino', `The editor stopped working. Details are in:\n${log}`); app.quit() } })
   const url = `http://127.0.0.1:${port}`
   for (let i = 0; i < 300 && !dead; i++) {
     try { if ((await fetch(`${url}/api/health`)).ok) return url } catch { /* still starting */ }
@@ -38,7 +40,7 @@ async function startServer() {
 }
 
 function openWindow(url) {
-  win = new BrowserWindow({ width: 1440, height: 900, minWidth: 1100, minHeight: 700, backgroundColor: '#111216', autoHideMenuBar: true, title: 'Virello Studio' })
+  win = new BrowserWindow({ width: 1440, height: 900, minWidth: 1100, minHeight: 700, backgroundColor: '#000000', autoHideMenuBar: true, title: 'Cutlino' })
   // links to other sites (sign-in pages, API key pages) open in the normal browser
   win.webContents.setWindowOpenHandler(({ url: target }) => { if (target.startsWith('https://')) void shell.openExternal(target); return { action: 'deny' } })
   win.webContents.on('will-navigate', (e, target) => { if (!target.startsWith(url)) e.preventDefault() })
@@ -61,6 +63,6 @@ else {
     session.defaultSession.setPermissionRequestHandler((wc, _permission, allow) => allow(!!url && wc.getURL().startsWith(url)))
     session.defaultSession.setDisplayMediaRequestHandler((_req, done) => { desktopCapturer.getSources({ types: ['screen'] }).then(([screen]) => done({ video: screen })).catch(() => done({})) }, { useSystemPicker: true })
     try { url = await startServer(); openWindow(url) }
-    catch (e) { dialog.showErrorBox('Virello Studio', e.message); app.quit() }
+    catch (e) { dialog.showErrorBox('Cutlino', e.message); app.quit() }
   })
 }

@@ -1,11 +1,13 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React, { useEffect, useState } from 'react'
 import { api, type KeyStatus } from '../api'
 import { useEditor } from '../store/editor'
 import { Modal } from './ui'
 
-const KEYS: { name: KeyStatus['name']; label: string; for: string; url: string }[] = [
-  { name: 'GEMINI_API_KEY', label: 'Gemini API key', for: 'Virello assistant, Sinhala captions, AI backgrounds', url: 'https://aistudio.google.com/apikey' },
-  { name: 'OPENAI_API_KEY', label: 'OpenAI API key', for: 'Whisper captions (best for English)', url: 'https://platform.openai.com/api-keys' },
+const KEYS: { name: KeyStatus['name']; label: string; url: string }[] = [
+  { name: 'GEMINI_API_KEY', label: 'Gemini', url: 'https://aistudio.google.com/apikey' },
+  { name: 'OPENAI_API_KEY', label: 'OpenAI', url: 'https://platform.openai.com/api-keys' },
 ]
 
 /** Where API keys are typed in, so nobody has to edit a file. */
@@ -17,29 +19,31 @@ export const SettingsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) =
     try { setStatus(await api.saveKeys(patch)); setTyped({}); useEditor.getState().toast('success', done) }
     catch (e) { useEditor.getState().toast('error', (e as Error).message) }
   }
+  const changed = Object.values(typed).some((v) => v?.trim())
   return (
-    <Modal title="Settings" onClose={onClose}>
-      <div className="col" style={{ gap: 14 }}>
-        <div className="faint" style={{ fontSize: 12 }}>You do not need a key to edit and export. Add one only for the features listed. Claude and ChatGPT chat use your own sign-in instead.</div>
+    <Modal title="Settings" onClose={onClose} width={440}>
+      <form className="settings" onSubmit={(e) => { e.preventDefault(); if (changed) void save(Object.fromEntries(Object.entries(typed).filter(([, v]) => v?.trim())), 'Saved') }}>
+        <h3>API keys</h3>
         {KEYS.map((k) => {
           const s = status.find((x) => x.name === k.name)
           return (
-            <label key={k.name} className="col" style={{ gap: 5 }}>
-              <span className="row" style={{ justifyContent: 'space-between' }}><b>{k.label}</b>{s?.set ? <span className="badge ok">Saved ····{s.ends}{s.source === 'env' ? ' (.env)' : ''}</span> : <span className="badge">Not set</span>}</span>
-              <span className="faint" style={{ fontSize: 11.5 }}>{k.for}. <a href={k.url} target="_blank" rel="noreferrer">Get a key</a></span>
-              <span className="row" style={{ gap: 6 }}>
-                <input className="input" type="password" autoComplete="off" spellCheck={false} placeholder={s?.set ? 'Paste a new key to replace it' : 'Paste your key'} value={typed[k.name] ?? ''} onChange={(e) => setTyped({ ...typed, [k.name]: e.target.value })} />
-                {s?.source === 'app' && <button type="button" className="btn sm ghost" onClick={() => save({ [k.name]: '' }, 'Key removed')}>Remove</button>}
-              </span>
-            </label>
+            <div key={k.name} className="key-field">
+              <div className="key-head">
+                <label htmlFor={k.name}>{k.label}</label>
+                {s?.set && <span className="key-on">Added</span>}
+                <span className="grow" />
+                {s?.source === 'app' && <button type="button" className="link" onClick={() => save({ [k.name]: '' }, 'Key removed')}>Remove</button>}
+                <a href={k.url} target="_blank" rel="noreferrer">Get key ↗</a>
+              </div>
+              <input id={k.name} className="input" type="password" autoComplete="off" spellCheck={false} placeholder={s?.set ? `••••••••••••${s.ends}` : 'Enter API key'} value={typed[k.name] ?? ''} onChange={(e) => setTyped({ ...typed, [k.name]: e.target.value })} />
+            </div>
           )
         })}
-        <div className="faint" style={{ fontSize: 11 }}>Keys stay on this computer (encrypted in the installed app) and are sent only to their own service.</div>
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <button className="btn" onClick={onClose}>Close</button>
-          <button className="btn primary" disabled={!Object.values(typed).some((v) => v?.trim())} onClick={() => save(Object.fromEntries(Object.entries(typed).filter(([, v]) => v?.trim())), 'Saved')}>Save</button>
+        <div className="settings-foot">
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn primary" disabled={!changed}>Save</button>
         </div>
-      </div>
+      </form>
     </Modal>
   )
 }

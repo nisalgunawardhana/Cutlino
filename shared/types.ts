@@ -1,5 +1,7 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
- * Virello Studio — project schema.
+ * Cutlino — project schema.
  *
  * The project is a plain JSON document: it stores *editing instructions* and
  * references to media by id. Media bytes never live inside the project.

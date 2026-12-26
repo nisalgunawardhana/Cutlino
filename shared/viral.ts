@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** Short-form and YouTube building blocks used by the Viral toolkit: hero titles, screen glow, presenter layout. */
 import { mainTrackId } from './magnet'
 import { fitFontSize } from './textfit'

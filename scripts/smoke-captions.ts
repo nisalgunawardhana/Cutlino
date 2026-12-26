@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 // Verifies caption timing logic end-to-end with a stub transcription provider on real audio:
 // source→timeline mapping (trim + speed), chunking, and snapping phrase timings to real speech boundaries.
 // Usage: VIRELLO_DATA_DIR=<dir> tsx scripts/smoke-captions.ts <workdir>

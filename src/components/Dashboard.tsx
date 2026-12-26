@@ -1,4 +1,7 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React, { useCallback, useEffect, useState } from 'react'
+import logo from '../assets/logo.png'
 import { api, type Health, type ProjectSummary } from '../api'
 import { PLATFORMS } from '@shared/formats'
 import { Modal, fmtDur } from './ui'
@@ -22,7 +25,7 @@ export const Dashboard: React.FC = () => {
   return (
     <div className="dash"><div className="dash-inner">
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 28 }}>
-        <div className="logo" style={{ fontSize: 20 }}><i style={{ width: 30, height: 30, borderRadius: 9, fontSize: 16 }}>V</i>Virello Studio</div>
+        <div className="logo" style={{ fontSize: 20 }}><img src={logo} alt="" style={{ width: 30, height: 30, borderRadius: 9 }} />Cutlino</div>
         <div className="row" style={{ gap: 8 }}>
           <button className="btn" onClick={() => setSettings(true)}>Settings</button>
           <button className="btn primary" onClick={() => setCreating(true)}><Ic.Plus size={15} />New project</button>
@@ -32,7 +35,7 @@ export const Dashboard: React.FC = () => {
       <h1 style={{ fontSize: 26, letterSpacing: '-.02em', margin: '0 0 6px' }}>Projects</h1>
       <p className="muted" style={{ margin: '0 0 22px' }}>AI-assisted video editing for TikTok, Reels, Shorts and YouTube — English and සිංහල captions included.</p>
 
-      {err && <div className="note err" style={{ marginBottom: 16 }}>Cannot reach the Virello server: {err}. Start it with <span className="kbd">npm run dev</span>.</div>}
+      {err && <div className="note err" style={{ marginBottom: 16 }}>Cannot reach the Cutlino server: {err}. Start it with <span className="kbd">npm run dev</span>.</div>}
       {health && <Capabilities health={health} />}
       {projects === null && !err && <div className="muted">Loading…</div>}
       {projects?.length === 0 && (

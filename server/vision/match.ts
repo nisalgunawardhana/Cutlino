@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * "Match a reference look": derives per-channel tone curves that move the colour distribution of a clip
  * (exposure, white balance, contrast) towards that of a reference still — classic histogram specification,

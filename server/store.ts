@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import { existsSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { DATA_DIR } from './config'

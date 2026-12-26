@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 // Browser end-to-end check of the creator features: transcript tools, rounded caption boxes, emoji, vertical shorts,
 // audio clean-up, templates and the render queue. Usage: node scripts/e2e-features.mjs <outdir> <landscape-video-with-a-face>
 // (needs a running API + web app; BASE defaults to http://localhost:5174)

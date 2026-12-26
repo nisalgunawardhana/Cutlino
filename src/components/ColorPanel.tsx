@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React, { useMemo, useRef, useState } from 'react'
 import { defaultGrade, type Clip, type ColorGrade, type Point } from '@shared/types'
 import { monotoneCurve } from '@shared/grade'

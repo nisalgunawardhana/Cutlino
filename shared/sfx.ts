@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * Built-in sound-effect library. The sounds are synthesised locally with FFmpeg (see server/sfx.ts) —
  * no third-party audio, no licences — and ingested as ordinary media tagged `meta.sfx = <id>`, so they

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import { applyCommand, isJobCommand, type Command, type PureCommand } from './commands'
 import { syncLayouts } from './layout'
 import { magnetize, mainTrackId, placeOnMain } from './magnet'

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * Background blur / replace needs the person cut out, which takes a while. This watches the project and cuts whatever
  * a changed background still needs, one stretch at a time. The request lives in the project, so a page reload or a

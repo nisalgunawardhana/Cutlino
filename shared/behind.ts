@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * "Behind me": an item sits between the main video and a cut-out copy of the person in it.
  * Draw order: main video → behind items → the person again → everything else.

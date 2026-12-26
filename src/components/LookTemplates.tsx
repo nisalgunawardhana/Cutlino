@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** Colour and lighting templates, each shown on a picture: your own frame, or a drawn sample. */
 import React, { useEffect, useMemo, useState } from 'react'
 import { create } from 'zustand'

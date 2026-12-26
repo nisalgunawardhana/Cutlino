@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import { useEffect } from 'react'
 import { api, ApiError } from '../api'
 import { useEditor } from '../store/editor'

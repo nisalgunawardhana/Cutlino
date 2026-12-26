@@ -1,0 +1,61 @@
+Cutlino Source-Available License, Version 1.0
+
+Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+
+"Software" means the source code, documentation, design, and artwork written for
+Cutlino. "Owner" means the copyright holder named above. "You" means anyone who
+obtains a copy of the Software. You may use the Software only as this license
+allows. Using, copying, or changing it means you accept these terms.
+
+1. WHAT YOU MAY DO
+   a. Read and study the source code.
+   b. Build and run the Software on your own devices for your own personal,
+      non-commercial use.
+   c. Change your own copy for that personal use.
+   d. Fork and change the Software only as far as needed to send your changes
+      back to the official Cutlino repository.
+
+2. WHAT YOU MAY NOT DO, without the Owner's written permission
+   a. Sell, rent, lease, license, or otherwise charge money for the Software or
+      any part of it, or any product or service that contains it.
+   b. Use the Software for a business or any other commercial purpose.
+   c. Put the Software, or any part of its code, design, or artwork, into another
+      application, product, website, or service.
+   d. Publish, share, or distribute the Software or a changed version of it,
+      including installers and app store listings.
+   e. Offer the Software to others as a hosted or online service.
+   f. Rename or rebrand the Software, or present it as your own work.
+   g. Remove or change any copyright or license notice.
+   h. Use the Software or its code to train or improve machine learning models.
+
+3. YOUR VIDEOS
+   Videos, images, audio, and other content you make with the Software belong to
+   you. This license puts no limit on how you use them, including commercially.
+   Third-party materials in your content keep their own terms.
+
+4. NAME AND LOGO
+   The name "Cutlino" and the Cutlino logo belong to the Owner. This license gives
+   no right to use them, except to refer truthfully to the official Software.
+
+5. CONTRIBUTIONS
+   If you send a change to the Owner, you confirm that you have the right to do so,
+   and you give the Owner a worldwide, permanent, irrevocable, royalty-free right
+   to use, change, distribute, sublicense, and sell it under any terms.
+
+6. THIRD-PARTY PARTS
+   Libraries, fonts, emoji, AI models, and tools used by the Software belong to
+   their authors and are covered by their own licenses, not by this one. See
+   THIRD_PARTY_NOTICES.md. Nothing here limits your rights under those licenses.
+
+7. ENDING
+   This license ends automatically if you break any of its terms. You must then
+   stop using the Software and delete your copies.
+
+8. NO WARRANTY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. TO THE FULLEST
+   EXTENT THE LAW ALLOWS, THE OWNER IS NOT LIABLE FOR ANY CLAIM, DAMAGE, LOSS OF
+   DATA, OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.
+
+9. PERMISSION REQUESTS
+   For commercial use or any other permission, contact the Owner through the
+   official Cutlino repository.

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * Colour / gradient layers: translucent gradients and colour washes that sit on top of the video
  * (below text and captions). Each is an ordinary `background` clip with alpha stops and a blend mode,

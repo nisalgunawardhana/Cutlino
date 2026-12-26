@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React, { useRef } from 'react'
 import { parseSubtitles } from '@shared/captions'
 import { defaultCaptionStyle } from '@shared/presets'

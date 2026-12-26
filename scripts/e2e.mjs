@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 // Browser end-to-end check (Playwright + system Chrome).
 // Usage: node scripts/e2e.mjs <outdir> <media...>   (dev servers must be running)
 import { chromium } from 'playwright-core'
@@ -65,7 +67,7 @@ await shot('06-text.png')
 await page.click('.rail button:has-text("Captions")')
 await page.click('button:has-text("Write manually")')
 await page.waitForTimeout(400)
-await page.fill('.cue-row textarea', 'ආයුබෝවන් Virello Studio වෙත සාදරයෙන් පිළිගනිමු')
+await page.fill('.cue-row textarea', 'ආයුබෝවන් Cutlino වෙත සාදරයෙන් පිළිගනිමු')
 await page.click('.tabs button:has-text("Style")')
 await page.click('.preset:has-text("Sinhala Social Media")')
 await page.waitForTimeout(500)

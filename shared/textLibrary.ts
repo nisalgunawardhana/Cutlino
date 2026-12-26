@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import type { TextStyle, TextAnimation } from './types'
 
 /** Ready-made titles, looks and animations for the Text panel. Sizes are px at the 1080 reference. */

@@ -1,3 +1,5 @@
+/*! Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+ * Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE. */
 /* Viral toolkit: pack, title and frame cards */
 .viral-tabs button { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 .pack-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

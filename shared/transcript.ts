@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * Transcript intelligence: filler-word detection, keyword picking and emoji suggestion.
  * Everything here is deterministic and offline (dictionaries + simple scoring) — no model calls — so results are

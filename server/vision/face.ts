@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** Face detection with YuNet (OpenCV Zoo, ONNX, 230 KB). Output boxes use the same shape as the YOLO person detector so tracking code is shared. */
 import { getSession, ort, modelAvailable } from './ort'
 import { rgbFrames } from './frames'

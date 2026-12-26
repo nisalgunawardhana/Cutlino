@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** A drawn test picture for trying colour templates without footage: sky, greenery, a skin tone, and pure swatches. */
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
 <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f78c4"/><stop offset=".7" stop-color="#a9cdea"/><stop offset="1" stop-color="#f6d9a8"/></linearGradient></defs>

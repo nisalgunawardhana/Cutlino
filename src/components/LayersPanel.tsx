@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React, { useState } from 'react'
 import type { BlendMode, Clip } from '@shared/types'
 import { BLEND_LABELS, LAYER_GROUPS, LAYER_PRESETS, layerPresetById, layerSettings } from '@shared/layers'

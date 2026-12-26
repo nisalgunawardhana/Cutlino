@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 // Drives the AI endpoints over HTTP against a running server and renders the results.
 // Usage: node scripts/e2e-ai.mjs <video.mp4> <outdir>
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'

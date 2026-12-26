@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * Splits a long timeline into passes that each open only a few inputs, to keep export memory flat.
  * Only pictures are split. Audio is mixed once for the whole timeline, and captions/text are drawn from the

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * Lets the chat use the Claude or ChatGPT account already signed in on this computer, through the official
  * Claude Code and Codex command line tools. No API key is read or stored here. The tools run in an empty

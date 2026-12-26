@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 // Renders glass-style social handle animations with a transparent background (ProRes 4444 .mov).
 // Edit HANDLES below, then run:  npm run social      (needs Google Chrome installed)
 import { spawn } from 'node:child_process'

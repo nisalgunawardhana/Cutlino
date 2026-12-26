@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * Apps opened from the Dock or Finder get a very short PATH, so Claude Code, Codex and Node would not be found.
  * Ask the user's own shell for theirs, and add the usual install folders.

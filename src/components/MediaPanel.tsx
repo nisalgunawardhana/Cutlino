@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { clipEnd } from '@shared/timeline'
 import type { MediaAsset } from '@shared/types'

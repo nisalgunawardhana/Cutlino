@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import express from 'express'
 import { resolve } from 'node:path'
 import { existsSync } from 'node:fs'
@@ -46,4 +48,4 @@ if (existsSync(dist)) {
   app.get(/^\/(?!api|files|fonts|emoji).*/, (_req, res) => res.sendFile(resolve(dist, 'index.html')))
 }
 
-app.listen(PORT, '127.0.0.1', () => console.log(`Virello Studio API → http://127.0.0.1:${PORT}`))
+app.listen(PORT, '127.0.0.1', () => console.log(`Cutlino API → http://127.0.0.1:${PORT}`))

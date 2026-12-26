@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * Magnetic main track: its clips always touch and the first one starts at 00:00.
  * Whatever is tied to the picture (captions, text, overlays, voice) moves along with it; music stays where it is.

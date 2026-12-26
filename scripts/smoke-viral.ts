@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 // Renders a project built from a style pack + cold-open teaser + hook + jump-cut zoom + every caption font, to verify the export compiler.
 // Usage: VIRELLO_DATA_DIR=<dir> tsx scripts/smoke-viral.ts <outdir>
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'

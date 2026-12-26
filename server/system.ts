@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** Sizes the heavy work to the computer it runs on, so the same build is usable on an 8 GB laptop and a workstation. */
 import { availableParallelism, constants, setPriority, totalmem } from 'node:os'
 

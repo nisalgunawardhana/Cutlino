@@ -1,4 +1,6 @@
-// Downloads fonts (Sinhala + Latin, OFL licensed) and ONNX models used by Virello Studio.
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
+// Downloads fonts (Sinhala + Latin, OFL licensed) and ONNX models used by Cutlino.
 // Usage: npm run setup   (idempotent — skips files that already exist)
 import { existsSync, mkdirSync, writeFileSync, statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'

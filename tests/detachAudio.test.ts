@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import { describe, expect, it } from 'vitest'
 import { applyCommand, type CommandContext } from '../shared/commands'
 import { hasDetachedAudio, isLinkedAV } from '../shared/timeline'

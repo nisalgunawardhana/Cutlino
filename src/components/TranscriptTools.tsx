@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { CaptionTrack, Cue } from '@shared/types'
 import { EMOJI_MAX_SECONDS, cueWords } from '@shared/captions'
@@ -97,7 +99,7 @@ export const WordEditor: React.FC<{ captions: CaptionTrack }> = ({ captions }) =
                 const filler = fillers.has(`${q.id}:${i}`)
                 return (
                   <span key={i} onClick={(e) => { box.current?.focus(); pick(idx, e.shiftKey) }}
-                    style={{ cursor: 'pointer', padding: '2px 3px', margin: '0 1px', borderRadius: 4, background: selected ? 'var(--accent)' : live ? 'rgba(255,61,139,.25)' : undefined, color: selected ? '#fff' : w.key ? 'var(--warn)' : undefined, fontWeight: w.key ? 700 : undefined,
+                    style={{ cursor: 'pointer', padding: '2px 3px', margin: '0 1px', borderRadius: 4, background: selected ? 'var(--accent)' : live ? 'rgba(255,61,139,.25)' : undefined, color: selected ? 'var(--on-accent)' : w.key ? 'var(--warn)' : undefined, fontWeight: w.key ? 700 : undefined,
                       textDecoration: filler ? 'underline dashed var(--err)' : undefined, textUnderlineOffset: 3, fontFamily: "'Inter','Noto Sans Sinhala',sans-serif" }}
                     title={`${fmtTime(w.start)}${filler ? ' · filler sound' : ''}`}>{w.text}</span>
                 )

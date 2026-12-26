@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /**
  * API keys typed into the app. Kept in settings.json inside the data folder (readable by this user only) and put
  * into the environment, where the rest of the server already looks. A key saved here wins over one in .env.

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** FFmpeg filter fragments for keying, masks, backgrounds, adjustment areas and animation. Each mirrors the preview. */
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'

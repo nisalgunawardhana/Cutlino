@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** Finds a graphics-hardware video encoder that really works on this computer. */
 import type { ExportOptions } from '../../shared/types'
 import { FFMPEG, run } from '../ffmpeg'

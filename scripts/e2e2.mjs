@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Nisal Gunawardhana. All rights reserved.
+// Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 // Timeline interactions + playback + background-removal studio, driven through the real UI.
 // Usage: node scripts/e2e2.mjs <outdir> <talking-head.mp4>
 import { chromium } from 'playwright-core'
