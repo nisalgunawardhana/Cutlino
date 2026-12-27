@@ -4,12 +4,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cutlino: AI-assisted video editor for creators</title>
-<meta name="description" content="Multi-track video editor for macOS, Windows and the web, with FFmpeg export, AI background removal and English + Sinhala captions.">
-<meta property="og:title" content="Cutlino: AI-assisted video editor for creators">
-<meta property="og:description" content="Multi-track editing, real FFmpeg export, AI tools and English + සිංහල captions.">
+<title>Cutlino: AI video editor for Mac, Windows and web</title>
+<meta name="description" content="AI-assisted multi-track video editor for macOS, Windows and the web. FFmpeg export, background removal and English + Sinhala captions. Free for personal use.">
+<meta name="author" content="Nisal Gunawardhana">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#ffffff">
+<link rel="canonical" href="https://cutlino.app/">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Cutlino">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://cutlino.app/">
+<meta property="og:title" content="Cutlino: AI video editor for Mac, Windows and web">
+<meta property="og:description" content="AI-assisted multi-track video editor for macOS, Windows and the web. FFmpeg export, background removal and English + Sinhala captions. Free for personal use.">
+<meta property="og:image" content="https://cutlino.app/images/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Cutlino video editor showing a travel film with a title and captions">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Cutlino: AI video editor for Mac, Windows and web">
+<meta name="twitter:description" content="AI-assisted multi-track video editor for macOS, Windows and the web. FFmpeg export, background removal and English + Sinhala captions. Free for personal use.">
+<meta name="twitter:image" content="https://cutlino.app/images/og.jpg">
+<meta name="twitter:image:alt" content="Cutlino video editor showing a travel film with a title and captions">
 <link rel="icon" type="image/png" href="images/logo.png">
+<link rel="apple-touch-icon" href="images/logo.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://cutlino.app/#website",
+      "url": "https://cutlino.app/",
+      "name": "Cutlino",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://cutlino.app/#app",
+      "name": "Cutlino",
+      "url": "https://cutlino.app/",
+      "description": "AI-assisted multi-track video editor for macOS, Windows and the web. FFmpeg export, background removal and English + Sinhala captions. Free for personal use.",
+      "applicationCategory": "MultimediaApplication",
+      "applicationSubCategory": "Video editor",
+      "operatingSystem": "macOS, Windows",
+      "image": "https://cutlino.app/images/og.jpg",
+      "screenshot": "https://cutlino.app/images/editor.jpg",
+      "downloadUrl": "https://github.com/nisalgunawardhana/Cutlino/releases/latest",
+      "license": "https://github.com/nisalgunawardhana/Cutlino/blob/main/LICENSE",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "author": {
+        "@type": "Person",
+        "name": "Nisal Gunawardhana",
+        "url": "https://github.com/nisalgunawardhana"
+      }
+    }
+  ]
+}
+</script>
 <style>
 @font-face { font-family: Inter; src: url(site/Inter.ttf) format('truetype'); font-weight: 100 900; font-display: swap; }
 :root { --ink: #0b0d0c; --muted: #5d6661; --line: #e6eae8; --soft: #f6f8f7; --green: #1fe87f; --deep: #07783f; }
@@ -78,7 +133,7 @@ td { color: var(--muted); }
 
 .dl { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 .dl .box { display: flex; flex-direction: column; gap: 14px; }
-.dl .btn { width: 100%; }
+.dl .btn { width: 100%; padding-inline: 14px; font-size: 15px; white-space: nowrap; }
 pre { background: var(--ink); color: #e9fff3; border-radius: 14px; padding: 20px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13.5px/1.8 ui-monospace, Menlo, Consolas, monospace; margin-top: 12px; }
 code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; }
 
@@ -92,13 +147,52 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; 
 .links a { border: 1px solid var(--line); border-radius: 999px; padding: 6px 15px; font-size: 14px; color: var(--ink); }
 .links a:hover { border-color: var(--deep); text-decoration: none; }
 
+.icon { width: 18px; height: 18px; fill: currentColor; flex: none; }
+.gh { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-size: 14px; font-weight: 500; overflow: hidden; }
+.gh span { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; }
+.gh span + span { border-left: 1px solid var(--line); background: var(--soft); }
+.gh:hover { text-decoration: none; border-color: var(--ink); }
+.gh .icon.star { width: 13px; height: 13px; color: #e9a800; }
+.actions { display: flex; gap: 10px; align-items: center; }
+.big { padding: 12px 26px 12px 22px; gap: 13px; text-align: left; }
+.big .icon { width: 24px; height: 24px; }
+.big small { display: block; font-size: 11.5px; font-weight: 400; opacity: .72; }
+.big b { display: block; font-weight: 600; font-size: 16px; }
+.stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
+.stats a { display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 7px 15px; font-size: 13.5px; color: var(--muted); }
+.stats a:hover { border-color: var(--deep); text-decoration: none; }
+.stats b { color: var(--ink); }
+.stats .icon { width: 14px; height: 14px; color: var(--deep); }
+[hidden] { display: none !important; }
+.card video { width: 100%; aspect-ratio: 5 / 3; border-radius: 12px; background: #0b0d0c; display: block; }
+.badge { width: 52px; height: 52px; border-radius: 14px; background: var(--soft); border: 1px solid var(--line); display: grid; place-items: center; }
+.badge .icon { width: 26px; height: 26px; }
+.dl h3::before { display: none; }
+.dl h3 { font-size: 20px; margin: 0; }
+.meta { font-size: 13px !important; min-height: 1.6em; }
+.people { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.person { width: 180px; padding: 22px 14px; border: 1px solid var(--line); border-radius: 18px; background: #fff; text-align: center; color: var(--ink); }
+.person:hover { border-color: var(--deep); text-decoration: none; transform: translateY(-2px); }
+.person img, .person i { width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 10px; }
+.person i { display: grid; place-items: center; border: 2px dashed var(--deep); color: var(--deep); font: normal 34px/1 Inter, sans-serif; }
+.person b { display: block; font-size: 14.5px; overflow-wrap: anywhere; }
+.person small { color: var(--muted); font-size: 12.5px; }
+
+.examples { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); max-width: 980px; margin: 0 auto; }
+.example { max-width: 320px; width: 100%; margin: 0 auto; text-align: center; }
+.example video { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 22px; background: #0b0d0c; box-shadow: 0 18px 44px rgb(0 0 0 / .14); display: block; }
+.example h3 { margin-top: 16px; }
+.example p { color: var(--muted); font-size: 14.5px; }
+
 footer { border-top: 1px solid var(--line); padding: 32px 0; font-size: 14px; color: var(--muted); }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
 
 @media (max-width: 1380px) { .dots { width: 190px; } }
 @media (max-width: 860px) {
   nav, .dots { display: none; }
-  header .btn { margin-left: auto; }
+  .actions { margin-left: auto; }
+  .actions > .btn { display: none; }
+  .big { width: 100%; max-width: 300px; justify-content: flex-start; }
   section { padding: 60px 0; }
   .stage { padding: 14px; border-radius: 26px; border-width: 5px; }
   .card { padding: 9px; }
@@ -106,18 +200,34 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
 </style>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-github" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></symbol>
+  <symbol id="i-apple" viewBox="0 0 384 512"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></symbol>
+  <symbol id="i-windows" viewBox="0 0 16 16"><path d="M0 2.3 6.5 1.4v6.2H0ZM7.3 1.3 16 0v7.6H7.3ZM0 8.4h6.5v6.2L0 13.7ZM7.3 8.4H16V16l-8.7-1.2Z"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m4 6 6 6-6 6M13 18h7"/></symbol>
+  <symbol id="i-star" viewBox="0 0 16 16"><path d="m8 .5 2.3 4.7 5.2.8-3.8 3.6.9 5.2L8 12.4l-4.6 2.4.9-5.2L.5 6l5.2-.8Z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m-5-5 5 5 5-5M4 21h16"/></symbol>
+</svg>
 
 <header>
   <div class="wrap">
     <a class="brand" href="#top"><img src="images/logo.png" alt="">Cutlino</a>
     <nav>
+      <a href="#examples">Examples</a>
       <a href="#features">Features</a>
       <a href="#download">Download</a>
+      <a href="#contributors">Contributors</a>
       <a href="#project">Project</a>
       <a href="#license">License</a>
       <a href="#author">Author</a>
     </nav>
-    <a class="btn dark small" data-download href="https://github.com/nisalgunawardhana/Cutlino/releases/latest">Download</a>
+    <div class="actions">
+      <a class="gh" href="https://github.com/nisalgunawardhana/Cutlino" aria-label="Cutlino on GitHub">
+        <span><svg class="icon"><use href="#i-github"/></svg>GitHub</span>
+        <span data-stars-box hidden><svg class="icon star"><use href="#i-star"/></svg><b data-stars></b></span>
+      </a>
+      <a class="btn dark small" data-download href="https://github.com/nisalgunawardhana/Cutlino/releases/latest"><svg class="icon"><use href="#i-down"/></svg>Download</a>
+    </div>
   </div>
 </header>
 
@@ -131,15 +241,22 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
     <h1>AI-assisted video editor for creators</h1>
     <p class="lead">Multi-track editing, real FFmpeg export, AI background removal and English + <span lang="si">සිංහල</span> captions, on macOS, Windows and the web.</p>
     <div class="row">
-      <a class="btn dark" data-download data-label href="https://github.com/nisalgunawardhana/Cutlino/releases/latest">Download Cutlino</a>
-      <a class="btn outline" href="https://github.com/nisalgunawardhana/Cutlino">View on GitHub</a>
+      <a class="btn big dark" data-download="mac" data-hero href="https://github.com/nisalgunawardhana/Cutlino/releases/latest"><svg class="icon"><use href="#i-apple"/></svg><span><small>Apple Silicon · .dmg</small><b>Download for macOS</b></span></a>
+      <a class="btn big " data-download="win" data-hero href="https://github.com/nisalgunawardhana/Cutlino/releases/latest"><svg class="icon"><use href="#i-windows"/></svg><span><small>64-bit · .exe</small><b>Download for Windows</b></span></a>
+      <a class="btn big" href="#source"><svg class="icon"><use href="#i-terminal"/></svg><span><small>macOS, Windows, web</small><b>Run from source</b></span></a>
     </div>
     <p class="note">Free for personal, non-commercial use <span data-version></span></p>
+    <div class="stats">
+      <a href="https://github.com/nisalgunawardhana/Cutlino/stargazers" data-stars-box hidden><svg class="icon"><use href="#i-star"/></svg><b data-stars></b> stars</a>
+      <a href="https://github.com/nisalgunawardhana/Cutlino/releases" data-total-box hidden><svg class="icon"><use href="#i-down"/></svg><b data-total></b> downloads</a>
+      <a href="#contributors" data-people-box hidden><svg class="icon"><use href="#i-github"/></svg><b data-people-count></b> <span data-people-word>contributors</span></a>
+    </div>
 
     <div class="stage">
       <div class="card">
         <div class="tabs" role="tablist" aria-label="Screenshots">
-          <button role="tab" aria-selected="true" data-img="editor" data-text="Multi-track timeline with live preview. Titles, captions, colour and audio in one window.">Editor</button>
+          <button role="tab" aria-selected="true" data-video data-text="Made and played in Cutlino: four clips, a title, word-highlight captions and a colour look.">▶ Live demo</button>
+          <button role="tab" aria-selected="false" data-img="editor" data-text="Multi-track timeline with live preview. Titles, captions, colour and audio in one window.">Editor</button>
           <button role="tab" aria-selected="false" data-img="captions" data-text="Auto captions in English and Sinhala, word highlight, many templates, SRT and VTT.">Captions</button>
           <button role="tab" aria-selected="false" data-img="viral" data-text="One-click style packs, behind-head titles, glow frames and hooks for TikTok, Reels and Shorts.">Viral</button>
           <button role="tab" aria-selected="false" data-img="color" data-text="Cinematic looks with before and after compare, curves, wheels, HSL, scopes and LUTs.">Colour</button>
@@ -150,13 +267,29 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
           <button role="tab" aria-selected="false" data-img="home" data-text="Projects with autosave and version history.">Projects</button>
         </div>
         <figure>
-          <img id="shot" src="images/editor.jpg" alt="Cutlino: Editor">
-          <figcaption id="caption">Multi-track timeline with live preview. Titles, captions, colour and audio in one window.</figcaption>
+          <video id="demo" src="images/demo.mp4" poster="images/demo-poster.jpg" autoplay muted loop playsinline aria-label="A video playing in the Cutlino editor"></video>
+          <img id="shot" src="images/editor.jpg" alt="Cutlino: Editor" hidden>
+          <figcaption id="caption">Made and played in Cutlino: four clips, a title, word-highlight captions and a colour look.</figcaption>
         </figure>
       </div>
     </div>
   </div>
 </div>
+
+<section id="examples">
+  <div class="wrap">
+    <div class="head">
+      <h2>You can build videos like these</h2>
+      <p>All three were edited and exported with Cutlino, using free stock footage.</p>
+    </div>
+    <div class="examples">
+      <figure class="example"><video src="images/show-behind.mp4" poster="images/show-behind.jpg" muted loop playsinline preload="none" aria-label="Title behind you"></video><figcaption><h3>Title behind you</h3><p>Cutlino cuts you out and puts the big title behind your head.</p></figcaption></figure>
+      <figure class="example"><video src="images/show-product.mp4" poster="images/show-product.jpg" muted loop playsinline preload="none" aria-label="Product ads"></video><figcaption><h3>Product ads</h3><p>Bold animated titles over your product shot, ready for Reels and TikTok.</p></figcaption></figure>
+      <figure class="example"><video src="images/show-captions.mp4" poster="images/show-captions.jpg" muted loop playsinline preload="none" aria-label="Word-by-word captions"></video><figcaption><h3>Word-by-word captions</h3><p>Each word lights up as it is spoken, in English or Sinhala.</p></figcaption></figure>
+    </div>
+    <p class="note" style="text-align:center">Example footage from <a href="https://mixkit.co">Mixkit</a>.</p>
+  </div>
+</section>
 
 <section id="features" class="alt">
   <div class="wrap">
@@ -214,7 +347,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
       </ul></div>
       <div class="box"><h3>Social and titles</h3><ul>
         <li>Style packs for YouTube, TikTok and Instagram</li>
-        <li>Titles behind your head or behind an object</li>
+        <li>Titles behind your head</li>
         <li>Hook builder, cold-open teaser, auto-cut</li>
         <li>Rounded cards, glow frames, split screen</li>
         <li>40 fonts, including 8 Sinhala fonts</li>
@@ -245,9 +378,11 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
     </div>
     <div class="dl">
       <div class="box">
+        <span class="badge"><svg class="icon"><use href="#i-apple"/></svg></span>
         <h3>macOS</h3>
         <p>Apple Silicon (M1 or newer). Intel Macs are not supported by this installer.</p>
-        <a class="btn dark" data-download="mac" href="https://github.com/nisalgunawardhana/Cutlino/releases/latest">Download for macOS (.dmg)</a>
+        <a class="btn dark" data-download="mac" href="https://github.com/nisalgunawardhana/Cutlino/releases/latest"><svg class="icon"><use href="#i-down"/></svg>Download for macOS (.dmg)</a>
+        <p class="meta" data-meta="mac"></p>
         <ol>
           <li>Open the file and drag Cutlino into Applications.</li>
           <li>Open it. macOS says it cannot check the app, because it has no paid Apple certificate.</li>
@@ -255,15 +390,18 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
         </ol>
       </div>
       <div class="box">
+        <span class="badge"><svg class="icon"><use href="#i-windows"/></svg></span>
         <h3>Windows</h3>
         <p>Windows 64-bit.</p>
-        <a class="btn dark" data-download="win" href="https://github.com/nisalgunawardhana/Cutlino/releases/latest">Download for Windows (.exe)</a>
+        <a class="btn dark" data-download="win" href="https://github.com/nisalgunawardhana/Cutlino/releases/latest"><svg class="icon"><use href="#i-down"/></svg>Download for Windows (.exe)</a>
+        <p class="meta" data-meta="win"></p>
         <ol>
           <li>Run the installer.</li>
           <li>If you see “Windows protected your PC”, click More info → Run anyway.</li>
         </ol>
       </div>
-      <div class="box">
+      <div class="box" id="source">
+        <span class="badge"><svg class="icon"><use href="#i-terminal"/></svg></span>
         <h3>Web, from source</h3>
         <p>Needs Node.js 22.12 or newer. Opens on localhost:5173.</p>
         <pre>git clone https://github.com/nisalgunawardhana/Cutlino.git
@@ -316,7 +454,22 @@ npm run dev</pre>
   </div>
 </section>
 
-<section id="license">
+<section id="contributors">
+  <div class="wrap">
+    <div class="head">
+      <h2>Contributors</h2>
+      <p>The people who build Cutlino. This list comes straight from GitHub.</p>
+    </div>
+    <div class="people">
+      <div class="people" id="people" style="display:contents">
+        <a class="person" href="https://github.com/nisalgunawardhana"><img src="site/author.jpg" alt=""><b>nisalgunawardhana</b><small>Project starter</small></a>
+      </div>
+      <a class="person" href="https://github.com/nisalgunawardhana/Cutlino/blob/main/CONTRIBUTING.md"><i>+</i><b>Your name here</b><small>Send a pull request</small></a>
+    </div>
+  </div>
+</section>
+
+<section id="license" class="alt">
   <div class="wrap">
     <div class="head">
       <h2>License</h2>
@@ -376,15 +529,29 @@ npm run dev</pre>
 </footer>
 
 <script>
-// Screenshot tabs
+// Demo video and screenshot tabs
 const tabs = document.querySelectorAll('.tabs button')
+const demo = document.getElementById('demo'), shot = document.getElementById('shot')
 tabs.forEach((tab) => tab.addEventListener('click', () => {
   tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)))
-  const shot = document.getElementById('shot')
-  shot.src = `images/${tab.dataset.img}.jpg`
-  shot.alt = `Cutlino: ${tab.textContent}`
+  const video = 'video' in tab.dataset
+  demo.hidden = !video
+  shot.hidden = video
+  if (video) demo.play(); else {
+    demo.pause()
+    shot.src = `images/${tab.dataset.img}.jpg`
+    shot.alt = `Cutlino: ${tab.textContent}`
+  }
   document.getElementById('caption').textContent = tab.dataset.text
 }))
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) { demo.autoplay = false; demo.pause(); demo.controls = true }
+
+// Examples play only while they are on screen
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+const watch = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => {
+  if (isIntersecting) target.play().catch(() => {}); else target.pause()
+}), { threshold: 0.3 })
+document.querySelectorAll('.example video').forEach((video) => { if (calm) video.controls = true; else watch.observe(video) })
 
 // Side decoration: rows of dots that look like clips on a timeline
 document.querySelectorAll('.dots').forEach((svg, side) => {
@@ -399,21 +566,75 @@ document.querySelectorAll('.dots').forEach((svg, side) => {
   svg.innerHTML = dots
 })
 
-// Downloads: point every button at the installer in the latest GitHub release.
-// If GitHub cannot be asked, the buttons keep their link to the releases page.
+// The dots follow the mouse: the field drifts with it, and dots close to it are
+// pushed aside, grow and turn green. The loop stops once everything has settled.
+if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+  const hero = document.querySelector('.hero')
+  const fields = [...document.querySelectorAll('.dots')].map((svg) => ({
+    svg, dots: [...svg.children].map((el) => ({ el, x: +el.getAttribute('cx'), y: +el.getAttribute('cy') })),
+  }))
+  const mouse = { x: 0, y: 0 }, eased = { x: 0, y: 0 }
+  let on = 0, power = 0, frame = 0
+
+  const draw = () => {
+    eased.x += (mouse.x - eased.x) * 0.12
+    eased.y += (mouse.y - eased.y) * 0.12
+    power += (on - power) * 0.08
+    const box = hero.getBoundingClientRect()
+    // how far the pointer is from the middle of the hero, -1 to 1
+    const driftX = ((eased.x - box.left) / box.width * 2 - 1) * power
+    const driftY = ((eased.y - box.top) / box.height * 2 - 1) * power
+    fields.forEach(({ svg, dots }) => {
+      const at = svg.getBoundingClientRect()
+      dots.forEach(({ el, x, y }, i) => {
+        const dx = x - (eased.x - at.left), dy = y - (eased.y - at.top)
+        const far = Math.hypot(dx, dy) || 1
+        const near = Math.max(0, 1 - far / 130) ** 2 * power
+        const depth = 6 + (i % 3) * 5
+        el.setAttribute('cx', x + driftX * depth + dx / far * near * 22)
+        el.setAttribute('cy', y + driftY * depth + dy / far * near * 22)
+        el.setAttribute('r', 4.5 + near * 4)
+        el.style.fill = near > 0.12 ? '#1fe87f' : ''
+      })
+    })
+    const moving = Math.abs(mouse.x - eased.x) + Math.abs(mouse.y - eased.y) > 0.3 || Math.abs(on - power) > 0.005
+    frame = moving ? requestAnimationFrame(draw) : 0
+  }
+  const wake = () => { frame ||= requestAnimationFrame(draw) }
+
+  hero.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return
+    mouse.x = e.clientX
+    mouse.y = e.clientY
+    if (!on && power < 0.01) Object.assign(eased, mouse)
+    on = 1
+    wake()
+  })
+  hero.addEventListener('pointerleave', () => { on = 0; wake() })
+}
+
+// Numbers and downloads come from GitHub. If it cannot be asked, the buttons keep
+// their link to the releases page and the numbers stay hidden.
+const repo = 'https://api.github.com/repos/nisalgunawardhana/Cutlino'
 const releases = 'https://github.com/nisalgunawardhana/Cutlino/releases/latest'
+const ask = (path) => fetch(repo + path).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+const show = (name, text) => {
+  document.querySelectorAll(`[data-${name}]`).forEach((el) => { el.textContent = text })
+  document.querySelectorAll(`[data-${name}-box]`).forEach((el) => { el.hidden = false })
+}
+const number = (n) => new Intl.NumberFormat('en', { notation: n > 9999 ? 'compact' : 'standard' }).format(n)
+
 const agent = navigator.userAgent
 const os = /iPhone|iPad|Android/i.test(agent) ? null : /Mac/i.test(agent) ? 'mac' : /Win/i.test(agent) ? 'win' : null
 const files = { mac: /mac-arm64\.dmg$/, win: /win-x64\.exe$/ }
-const buttons = [...document.querySelectorAll('[data-download]')]
-const latest = fetch('https://api.github.com/repos/nisalgunawardhana/Cutlino/releases/latest')
-  .then((r) => (r.ok ? r.json() : null))
-  .catch(() => null)
+const all = ask('/releases?per_page=100')
+const latest = ask('/releases/latest')
 
-buttons.forEach((button) => {
+document.querySelectorAll('[data-download]').forEach((button) => {
   const target = button.dataset.download || os
   if (!target) { button.href = '#download'; return }
-  if (button.hasAttribute('data-label')) button.textContent = `Download for ${target === 'mac' ? 'macOS' : 'Windows'}`
+  // the visitor's own system gets the dark button
+  if (button.hasAttribute('data-hero') && os) button.classList.toggle('dark', target === os)
   const url = latest.then((release) => release?.assets.find((a) => files[target].test(a.name))?.browser_download_url)
   url.then((u) => { if (u) button.href = u })
   // a click before GitHub has answered waits for the answer, then downloads
@@ -425,7 +646,38 @@ buttons.forEach((button) => {
 })
 
 latest.then((release) => {
-  if (release) document.querySelectorAll('[data-version]').forEach((el) => { el.textContent = `· Latest version ${release.tag_name}` })
+  if (!release) return
+  document.querySelectorAll('[data-version]').forEach((el) => { el.textContent = `· Latest version ${release.tag_name}` })
+})
+
+// downloads of every release added together
+all.then((list) => {
+  if (!list?.length) return
+  const count = (match) => list.flatMap((r) => r.assets).filter((a) => match.test(a.name)).reduce((sum, a) => sum + a.download_count, 0)
+  show('total', number(count(files.mac) + count(files.win)))
+  for (const [name, match] of Object.entries(files)) {
+    const asset = list[0].assets.find((a) => match.test(a.name))
+    if (asset) document.querySelector(`[data-meta="${name}"]`).textContent = `${list[0].tag_name} · ${Math.round(asset.size / 1048576)} MB · ${number(count(match))} downloads`
+  }
+})
+
+ask('').then((info) => { if (info) show('stars', number(info.stargazers_count)) })
+
+ask('/contributors?per_page=100').then((list) => {
+  const people = list?.filter((p) => p.type === 'User')
+  if (!people?.length) return
+  show('people-count', number(people.length))
+  document.querySelector('[data-people-box]').hidden = false
+  document.querySelector('[data-people-word]').textContent = people.length === 1 ? 'contributor' : 'contributors'
+  document.getElementById('people').replaceChildren(...people.map((p) => {
+    const card = Object.assign(document.createElement('a'), { className: 'person', href: p.html_url })
+    card.append(
+      Object.assign(document.createElement('img'), { src: `${p.avatar_url}&s=144`, alt: '', loading: 'lazy' }),
+      Object.assign(document.createElement('b'), { textContent: p.login }),
+      Object.assign(document.createElement('small'), { textContent: `${p.contributions} commit${p.contributions === 1 ? '' : 's'}` }),
+    )
+    return card
+  }))
 })
 </script>
 </body>

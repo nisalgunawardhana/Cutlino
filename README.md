@@ -17,7 +17,7 @@ Multi-track editing, real FFmpeg export, AI background removal and English + ස
 
 <img src="docs/images/demo.gif" alt="A video edited and exported in Cutlino" width="720">
 
-<sub>Made in Cutlino: two clips, a title, word-highlight captions, colour looks and a cross-dissolve.</sub>
+<sub>Made in Cutlino: four clips, a title, word-highlight captions and a colour look.</sub>
 
 </div>
 
