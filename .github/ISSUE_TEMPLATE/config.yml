@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/nisalgunawardhana/Cutlino/discussions
+    about: Ask a question or talk about an idea
+  - name: Install help
+    url: https://cutlino.app/install.html
+    about: Steps for Mac and Windows, including security warnings
+  - name: Report a security problem
+    url: https://github.com/nisalgunawardhana/Cutlino/security/policy
+    about: Please report it privately, not in an issue

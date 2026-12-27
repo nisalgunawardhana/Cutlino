@@ -4,6 +4,8 @@ Thank you for helping. Bug reports, ideas, translations and code are all welcome
 
 ## Before you start
 
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately, as described in the [security policy](SECURITY.md).
+
 Cutlino is **source-available**, not open source. You may fork it only to send changes back here. By sending a change you agree to [section 5 of the license](LICENSE): you confirm you have the right to send it, and you give the owner the right to use, change, distribute and sell it.
 
 ## Report a bug or suggest an idea
