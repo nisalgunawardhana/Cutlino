@@ -44,6 +44,10 @@ jobs:
         with:
           path: installers
           merge-multiple: true
+      # copies with fixed names, so the website's download links never change
+      - run: |
+          cp installers/*-mac-arm64.dmg installers/Cutlino-mac-arm64.dmg
+          cp installers/*-win-x64.exe installers/Cutlino-win-x64.exe
       - run: gh release create "$GITHUB_REF_NAME" installers/* --repo "$GITHUB_REPOSITORY" --title "Cutlino $GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

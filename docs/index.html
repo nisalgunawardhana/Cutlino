@@ -49,7 +49,7 @@
       "operatingSystem": "macOS, Windows",
       "image": "https://cutlino.app/images/og.jpg",
       "screenshot": "https://cutlino.app/images/editor.jpg",
-      "downloadUrl": "https://github.com/nisalgunawardhana/Cutlino/releases/latest",
+      "downloadUrl": "https://cutlino.app/#download",
       "license": "https://github.com/nisalgunawardhana/Cutlino/blob/main/LICENSE",
       "offers": {
         "@type": "Offer",
@@ -164,6 +164,7 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; 
 .stats b { color: var(--ink); }
 .stats .icon { width: 14px; height: 14px; color: var(--deep); }
 [hidden] { display: none !important; }
+.btn .count { background: rgb(255 255 255 / .18); border-radius: 999px; padding: 1px 8px; font-size: 12px; }
 .card video { width: 100%; aspect-ratio: 5 / 3; border-radius: 12px; background: #0b0d0c; display: block; }
 .badge { width: 52px; height: 52px; border-radius: 14px; background: var(--soft); border: 1px solid var(--line); display: grid; place-items: center; }
 .badge .icon { width: 26px; height: 26px; }
@@ -240,11 +241,11 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
       <a href="#author">Author</a>
     </nav>
     <div class="actions">
-      <a class="gh" href="https://github.com/nisalgunawardhana/Cutlino" aria-label="Cutlino on GitHub">
+      <a class="gh" href="https://github.com/nisalgunawardhana/Cutlino" aria-label="Cutlino on GitHub" title="Open on GitHub and star">
         <span><svg class="icon"><use href="#i-github"/></svg>GitHub</span>
         <span data-stars-box hidden><svg class="icon star"><use href="#i-star"/></svg><b data-stars></b></span>
       </a>
-      <a class="btn dark small" data-download href="https://github.com/nisalgunawardhana/Cutlino/releases/latest"><svg class="icon"><use href="#i-down"/></svg>Download</a>
+      <a class="btn dark small" data-download href="#download"><svg class="icon"><use href="#i-down"/></svg>Download<span class="count" data-total-box hidden title="Total downloads"><b data-total></b></span></a>
     </div>
   </div>
 </header>
@@ -259,14 +260,14 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
     <h1>AI-assisted video editor for creators</h1>
     <p class="lead">Multi-track editing, real FFmpeg export, AI background removal and English + <span lang="si">සිංහල</span> captions, on macOS, Windows and the web.</p>
     <div class="row">
-      <a class="btn big dark" data-download="mac" data-hero href="https://github.com/nisalgunawardhana/Cutlino/releases/latest"><svg class="icon"><use href="#i-apple"/></svg><span><small>Apple Silicon · .dmg</small><b>Download for macOS</b></span></a>
-      <a class="btn big " data-download="win" data-hero href="https://github.com/nisalgunawardhana/Cutlino/releases/latest"><svg class="icon"><use href="#i-windows"/></svg><span><small>64-bit · .exe</small><b>Download for Windows</b></span></a>
+      <a class="btn big dark" data-download="mac" data-hero href="https://github.com/nisalgunawardhana/Cutlino/releases/latest/download/Cutlino-mac-arm64.dmg"><svg class="icon"><use href="#i-apple"/></svg><span><small>Apple Silicon · .dmg</small><b>Download for macOS</b></span></a>
+      <a class="btn big " data-download="win" data-hero href="https://github.com/nisalgunawardhana/Cutlino/releases/latest/download/Cutlino-win-x64.exe"><svg class="icon"><use href="#i-windows"/></svg><span><small>64-bit · .exe</small><b>Download for Windows</b></span></a>
       <a class="btn big" href="#source"><svg class="icon"><use href="#i-terminal"/></svg><span><small>macOS, Windows, web</small><b>Run from source</b></span></a>
     </div>
     <p class="note">Free for personal, non-commercial use <span data-version></span></p>
     <div class="stats">
       <a href="https://github.com/nisalgunawardhana/Cutlino/stargazers" data-stars-box hidden><svg class="icon"><use href="#i-star"/></svg><b data-stars></b> stars</a>
-      <a href="https://github.com/nisalgunawardhana/Cutlino/releases" data-total-box hidden><svg class="icon"><use href="#i-down"/></svg><b data-total></b> downloads</a>
+      <a href="#download" data-total-box hidden><svg class="icon"><use href="#i-down"/></svg><b data-total></b> downloads</a>
       <a href="#contributors" data-people-box hidden><svg class="icon"><use href="#i-github"/></svg><b data-people-count></b> <span data-people-word>contributors</span></a>
     </div>
 
@@ -458,7 +459,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
         <span class="badge"><svg class="icon"><use href="#i-apple"/></svg></span>
         <h3>macOS</h3>
         <p>Apple Silicon (M1 or newer). Intel Macs are not supported by this installer.</p>
-        <a class="btn dark" data-download="mac" href="https://github.com/nisalgunawardhana/Cutlino/releases/latest"><svg class="icon"><use href="#i-down"/></svg>Download for macOS (.dmg)</a>
+        <a class="btn dark" data-download="mac" href="https://github.com/nisalgunawardhana/Cutlino/releases/latest/download/Cutlino-mac-arm64.dmg"><svg class="icon"><use href="#i-down"/></svg>Download for macOS (.dmg)</a>
         <p class="meta" data-meta="mac"></p>
         <ol>
           <li>Open the file and drag Cutlino into Applications.</li>
@@ -470,7 +471,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
         <span class="badge"><svg class="icon"><use href="#i-windows"/></svg></span>
         <h3>Windows</h3>
         <p>Windows 64-bit.</p>
-        <a class="btn dark" data-download="win" href="https://github.com/nisalgunawardhana/Cutlino/releases/latest"><svg class="icon"><use href="#i-down"/></svg>Download for Windows (.exe)</a>
+        <a class="btn dark" data-download="win" href="https://github.com/nisalgunawardhana/Cutlino/releases/latest/download/Cutlino-win-x64.exe"><svg class="icon"><use href="#i-down"/></svg>Download for Windows (.exe)</a>
         <p class="meta" data-meta="win"></p>
         <ol>
           <li>Run the installer.</li>
@@ -488,7 +489,6 @@ npm run setup
 npm run dev</pre>
       </div>
     </div>
-    <p class="note" style="text-align:center"><a href="https://github.com/nisalgunawardhana/Cutlino/releases">All releases and older versions</a></p>
   </div>
 </section>
 
@@ -601,7 +601,7 @@ npm run dev</pre>
 <footer>
   <div class="wrap">
     <span>© 2026 Nisal Gunawardhana. All rights reserved.</span>
-    <span><a href="https://github.com/nisalgunawardhana/Cutlino">GitHub</a> · <a href="https://github.com/nisalgunawardhana/Cutlino/releases">Releases</a> · <a href="https://github.com/nisalgunawardhana/Cutlino/issues">Issues</a></span>
+    <span><a href="https://github.com/nisalgunawardhana/Cutlino">GitHub</a> · <a href="https://github.com/nisalgunawardhana/Cutlino/issues">Issues</a></span>
   </div>
 </footer>
 
@@ -690,11 +690,21 @@ if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
   hero.addEventListener('pointerleave', () => { on = 0; wake() })
 }
 
-// Numbers and downloads come from GitHub. If it cannot be asked, the buttons keep
-// their link to the releases page and the numbers stay hidden.
+// Numbers come from GitHub. It allows only 60 anonymous requests an hour from one
+// network, so each answer is kept in the browser and reused.
 const repo = 'https://api.github.com/repos/nisalgunawardhana/Cutlino'
-const releases = 'https://github.com/nisalgunawardhana/Cutlino/releases/latest'
-const ask = (path) => fetch(repo + path).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+const ask = async (path) => {
+  const key = `cutlino:${path}`
+  let kept = null
+  try { kept = JSON.parse(localStorage.getItem(key)) } catch {}
+  if (kept && Date.now() - kept.at < 600000) return kept.data
+  const data = await fetch(repo + path).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+  if (!data) return kept?.data ?? null
+  try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), data })) } catch {}
+  return data
+}
+// second source for the two headline numbers, for when GitHub says no
+const badge = (path) => fetch(`https://img.shields.io/github/${path}.json`).then((r) => r.json()).then((b) => (/^\d/.test(b.value) ? b.value : null)).catch(() => null)
 const show = (name, text) => {
   document.querySelectorAll(`[data-${name}]`).forEach((el) => { el.textContent = text })
   document.querySelectorAll(`[data-${name}-box]`).forEach((el) => { el.hidden = false })
@@ -704,6 +714,10 @@ const number = (n) => new Intl.NumberFormat('en', { notation: n > 9999 ? 'compac
 const agent = navigator.userAgent
 const os = /iPhone|iPad|Android/i.test(agent) ? null : /Mac/i.test(agent) ? 'mac' : /Win/i.test(agent) ? 'win' : null
 const files = { mac: /mac-arm64\.dmg$/, win: /win-x64\.exe$/ }
+const downloads = {
+  mac: 'https://github.com/nisalgunawardhana/Cutlino/releases/latest/download/Cutlino-mac-arm64.dmg',
+  win: 'https://github.com/nisalgunawardhana/Cutlino/releases/latest/download/Cutlino-win-x64.exe',
+}
 const all = ask('/releases?per_page=100')
 const latest = ask('/releases/latest')
 
@@ -712,14 +726,7 @@ document.querySelectorAll('[data-download]').forEach((button) => {
   if (!target) { button.href = '#download'; return }
   // the visitor's own system gets the dark button
   if (button.hasAttribute('data-hero') && os) button.classList.toggle('dark', target === os)
-  const url = latest.then((release) => release?.assets.find((a) => files[target].test(a.name))?.browser_download_url)
-  url.then((u) => { if (u) button.href = u })
-  // a click before GitHub has answered waits for the answer, then downloads
-  button.addEventListener('click', (e) => {
-    if (button.href !== releases) return
-    e.preventDefault()
-    url.then((u) => { location.href = u || releases })
-  })
+  if (!button.dataset.download) button.href = downloads[target]
 })
 
 latest.then((release) => {
@@ -728,8 +735,12 @@ latest.then((release) => {
 })
 
 // downloads of every release added together
-all.then((list) => {
-  if (!list?.length) return
+all.then(async (list) => {
+  if (!list?.length) {
+    const total = await badge('downloads/nisalgunawardhana/Cutlino/total')
+    if (total) show('total', total)
+    return
+  }
   const count = (match) => list.flatMap((r) => r.assets).filter((a) => match.test(a.name)).reduce((sum, a) => sum + a.download_count, 0)
   show('total', number(count(files.mac) + count(files.win)))
   for (const [name, match] of Object.entries(files)) {
@@ -738,7 +749,10 @@ all.then((list) => {
   }
 })
 
-ask('').then((info) => { if (info) show('stars', number(info.stargazers_count)) })
+ask('').then(async (info) => {
+  const stars = info ? number(info.stargazers_count) : await badge('stars/nisalgunawardhana/Cutlino')
+  if (stars) show('stars', stars)
+})
 
 ask('/contributors?per_page=100').then((list) => {
   const people = list?.filter((p) => p.type === 'User')
