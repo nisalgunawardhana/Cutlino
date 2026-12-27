@@ -189,13 +189,14 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; 
 .sponsor:hover { text-decoration: none; border-color: #db2777; }
 .sponsor .icon { width: 15px; height: 15px; color: #db2777; }
 .links a.sponsor { padding: 6px 15px; border-color: #f3c6dc; }
-#donate { margin: auto; width: min(400px, 100% - 32px); border: 0; border-radius: 24px; padding: 32px 28px; text-align: center; box-shadow: 0 24px 70px rgb(0 0 0 / .25); }
-#donate::backdrop { background: rgb(11 13 12 / .5); }
-#donate > .icon { width: 40px; height: 40px; color: #db2777; }
-#donate h2 { font-size: 26px; margin: 10px 0 8px; }
-#donate p { color: var(--muted); font-size: 15px; margin-bottom: 20px; }
-#donate .btn { width: 100%; }
-#donate form .btn { margin-top: 10px; border-color: var(--line); }
+#donate, #installing { margin: auto; width: min(400px, 100% - 32px); border: 0; border-radius: 24px; padding: 32px 28px; text-align: center; box-shadow: 0 24px 70px rgb(0 0 0 / .25); }
+#donate::backdrop, #installing::backdrop { background: rgb(11 13 12 / .5); }
+#donate > .icon, #installing > .icon { width: 40px; height: 40px; color: #db2777; }
+#installing > .icon { color: var(--deep); }
+#donate h2, #installing h2 { font-size: 26px; margin: 10px 0 8px; }
+#donate p, #installing p { color: var(--muted); font-size: 15px; margin-bottom: 20px; }
+#donate .btn, #installing .btn { width: 100%; }
+#donate form .btn, #installing form .btn { margin-top: 10px; border-color: var(--line); }
 
 header .wrap { gap: 18px; width: min(1260px, 100% - 40px); }
 .brand { flex: none; margin-right: 10px; }
@@ -709,6 +710,14 @@ npm run dev</pre>
   <form method="dialog"><button class="btn small">Maybe later</button></form>
 </dialog>
 
+<dialog id="installing" aria-labelledby="installing-title">
+  <svg class="icon"><use href="#i-down"/></svg>
+  <h2 id="installing-title">Your download is starting</h2>
+  <p>Please read the install guide before you open the file. Your computer will show a security warning the first time, and the guide shows what to click.</p>
+  <a class="btn dark" id="installing-guide" href="install.html" target="_blank">Read the install guide</a>
+  <form method="dialog"><button class="btn small">Close</button></form>
+</dialog>
+
 <footer>
   <div class="wrap">
     <span>© 2026 Nisal Gunawardhana. All rights reserved.</span>
@@ -788,6 +797,17 @@ document.querySelectorAll('[data-sponsor]').forEach((button) => button.addEventL
 }))
 // a click on the dimmed area closes it
 donate.addEventListener('click', (e) => { if (e.target === donate) donate.close() })
+
+// Download buttons: the file downloads as usual, and a popup points to the install guide
+const installing = document.getElementById('installing')
+document.querySelectorAll('[data-download]').forEach((button) => button.addEventListener('click', () => {
+  // without a file link (a phone, say) the button only scrolls to the download section
+  const file = button.getAttribute('href').match(/\.(dmg|exe)$/)
+  if (!file || !installing.showModal) return
+  document.getElementById('installing-guide').href = `install.html#${file[1] === 'dmg' ? 'mac' : 'windows'}`
+  installing.showModal()
+}))
+installing.addEventListener('click', (e) => { if (e.target === installing) installing.close() })
 
 // Side decoration: rows of dots that look like clips on a timeline
 document.querySelectorAll('.dots').forEach((svg, side) => {
