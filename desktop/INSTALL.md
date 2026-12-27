@@ -27,7 +27,11 @@ xattr -dr com.apple.quarantine /Applications/Cutlino.app
 
 ## Windows
 1. Run the `.exe` file. If the browser says it is not commonly downloaded, open the **…** menu next to it and choose **Keep**.
-2. If you see **Windows protected your PC**, click **More info → Run anyway**.
+2. If you see the blue **Windows protected your PC** screen, click **More info**. Only then does a **Run anyway** button appear. Click it.
+
+   <img src="../docs/images/smartscreen.jpg" alt="The Windows protected your PC screen, with the More info link circled" width="360">
+
+   No Run anyway button after More info? Click **Don’t run**, right-click the installer → **Properties**, tick **Unblock** at the bottom of the General tab, click **OK** and run it again. On a work or school computer, you may need to ask the administrator.
 3. Choose where to install and finish the setup, then open Cutlino from the Start menu.
 
 **If you see “Smart App Control blocked an app”:** there is no Run anyway button. To install:
