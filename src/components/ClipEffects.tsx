@@ -2,7 +2,8 @@
 // Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 /** Inspector sections for animation, background, keying, masks, speed tricks, tone and blur areas. */
 import React, { useState } from 'react'
-import { defaultBackdrop, type Clip, type KeyProp, type Mask, type Region } from '@shared/types'
+import { defaultBackdrop, MAX_LIGHTS, type Clip, type KeyProp, type Light, type LightKind, type Mask, type Region } from '@shared/types'
+import { LIGHT_KINDS, LIGHT_LOOKS, newLight } from '@shared/lights'
 import { baseValue, keyValue, regionAt, SPEED_RAMPS, type SpeedRampId } from '@shared/effects'
 import { clipEnd } from '@shared/timeline'
 import { useEditor } from '../store/editor'
@@ -52,6 +53,38 @@ export const Keyframes: React.FC<{ clip: Clip; props: KeyProp[] }> = ({ clip: c,
 }
 
 const COLORS = ['#000000', '#ffffff', '#111827', '#1e3a8a', '#14532d', '#7f1d1d']
+/** Lights and neon designs on the background only; the person stays in front of them. */
+const BackgroundLights: React.FC<{ clip: Clip }> = ({ clip: c }) => {
+  const lights = c.backdrop?.lights ?? []
+  // the first light also starts the cut-out, and dims the room a little so the light shows
+  const save = (next: Light[]) => (c.backdrop ? d()({ action: 'set_backdrop', target: c.id, settings: { lights: next } })
+    : setBackdrop(c.id, { ...defaultBackdrop(), blur: 0, brightness: -0.25, lights: next }))
+  const set = (i: number, patch: Partial<Light>) => save(lights.map((l, j) => (j === i ? { ...l, ...patch } : l)))
+  return (
+    <Group title="Background lights" changed={!!lights.length} onReset={() => save([])}>
+      <div className="chips">{LIGHT_LOOKS.map((look) => <button key={look.id} className="chip" onClick={() => save(look.lights)}>{look.label}</button>)}</div>
+      <Select value="" options={[{ value: '', label: lights.length >= MAX_LIGHTS ? `Up to ${MAX_LIGHTS} lights` : 'Add a light…' }, ...(lights.length >= MAX_LIGHTS ? [] : LIGHT_KINDS)]} onChange={(kind) => kind && save([...lights, newLight(kind as LightKind)])} />
+      {lights.map((l, i) => {
+        const name = LIGHT_KINDS.find((k) => k.value === l.kind)!.label
+        const slider = (label: string, prop: 'intensity' | 'x' | 'y' | 'size' | 'thickness' | 'angle', min: number, max: number, step = 0.01) =>
+          <Slider label={label} value={l[prop]} min={min} max={max} step={step} def={newLight(l.kind)[prop]} onChange={(v) => set(i, { [prop]: v })} {...txn} />
+        return (
+          <Group key={i} title={`${i + 1}. ${name}`} open={lights.length === 1}>
+            <ColorField label="Colour" value={l.color} onChange={(color) => set(i, { color })} />
+            {slider('Brightness', 'intensity', 0, 1.5)}
+            {slider(l.kind === 'bokeh' ? 'Dot size' : 'Size', 'size', 0.05, 1.5)}
+            {slider(l.kind === 'glow' || l.kind === 'bokeh' ? 'Softness' : l.kind === 'beam' ? 'Spread' : 'Thickness', 'thickness', 0, 1)}
+            {slider('Position X', 'x', 0, 1)}
+            {slider('Position Y', 'y', 0, 1)}
+            {(l.kind === 'strip' || l.kind === 'hexagons' || l.kind === 'beam') && slider('Angle', 'angle', -180, 180, 1)}
+            <button className="btn sm danger" onClick={() => save(lights.filter((_, j) => j !== i))}>Remove light</button>
+          </Group>
+        )
+      })}
+    </Group>
+  )
+}
+
 export const BackgroundSection: React.FC<{ clip: Clip }> = ({ clip: c }) => {
   const media = useEditor((s) => s.media)
   const b = c.backdrop
@@ -80,6 +113,7 @@ export const BackgroundSection: React.FC<{ clip: Clip }> = ({ clip: c }) => {
         <Slider label="Brightness" value={b.brightness} min={-1} max={1} step={0.01} def={0} onChange={(brightness) => change({ brightness })} {...txn} />
         <Slider label="Saturation" value={b.saturation} min={-1} max={1} step={0.01} def={0} onChange={(saturation) => change({ saturation })} {...txn} />
       </>}
+      <BackgroundLights clip={c} />
     </Section>
   )
 }

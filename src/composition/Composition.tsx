@@ -2,12 +2,13 @@
 // Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE.
 import React, { useMemo } from 'react'
 import { AbsoluteFill, Html5Audio, Html5Video, Img, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
-import type { CaptionTrack, Clip, MediaAsset, Project, TextStyle } from '@shared/types'
+import type { CaptionTrack, Clip, Light, MediaAsset, Project, TextStyle } from '@shared/types'
 import { gradeToPreview, gradeKey, previewActive } from '@shared/grade'
 import { useEditor } from '../store/editor'
 import { cuesToPages, emojiPlacements, type CaptionPage } from '@shared/captions'
 import { emojiUrl } from '@shared/emoji'
 import { reframeAt } from '@shared/timeline'
+import { lightSize, paintLights, visibleArea, type Area } from '@shared/lights'
 import { behindLayers, captionsBehind, isBehind } from '@shared/behind'
 import { paintFrame, type FrameStyle } from '@shared/frame'
 import { applyDissolves, hasHsl, keyValue, paintMask, regionAt } from '@shared/effects'
@@ -104,6 +105,17 @@ const Pixels: React.FC<{ clip: Clip; image?: string; video?: (onFrame: (f: Canva
   )
 }
 
+/** The background lights, screened over the background and under the person. */
+const Lights: React.FC<{ lights: Light[]; srcW: number; srcH: number; area: Area; style: React.CSSProperties }> = ({ lights, srcW, srcH, area, style }) => {
+  const ref = React.useRef<HTMLCanvasElement>(null)
+  const { w, h } = lightSize(srcW, srcH, 640)
+  const key = JSON.stringify([lights, w, h, area])
+  React.useLayoutEffect(() => {
+    ref.current?.getContext('2d')?.putImageData(new ImageData(paintLights(lights, w, h, area, 4), w, h), 0, 0)
+  }, [key])
+  return <canvas ref={ref} width={w} height={h} style={{ ...style, mixBlendMode: 'screen' }} />
+}
+
 const VisualClip: React.FC<{ clip: Clip; media?: MediaAsset; cutoutMedia?: MediaAsset; backdropMedia?: MediaAsset; level?: number; W: number; H: number; fps: number; muted: boolean; tight?: boolean }> = ({ clip: c0, media, cutoutMedia, backdropMedia, level = 1, W, H, fps, muted, tight }) => {
   const frame = useCurrentFrame()
   const detail = useEditor((s) => s.fxPreview)
@@ -173,7 +185,12 @@ const VisualClip: React.FC<{ clip: Clip; media?: MediaAsset; cutoutMedia?: Media
     if (b.mediaId && backdropMedia) return backdropMedia.kind === 'image' ? <Img src={backdropMedia.url} style={{ ...look, objectFit: 'cover' }} /> : <Html5Video src={mediaSrc(backdropMedia)} muted loop style={{ ...look, objectFit: 'cover' }} />
     return media.kind === 'image' ? <Img src={media.url} style={look} /> : <Html5Video src={mediaSrc(media)} trimBefore={Math.max(0, Math.round(c.in * fps))} playbackRate={c.speed} muted style={look} pauseWhenBuffering acceptableTimeShiftInSeconds={shift} />
   }
-  const el = (style: React.CSSProperties) => (c.backdrop && useCutout ? <>{behind(style)}{main(style)}</> : main(style))
+  const lit = c.backdrop?.lights
+  const el = (style: React.CSSProperties) => (c.backdrop && useCutout ? <>
+    {behind(style)}
+    {!!lit?.length && <Lights lights={lit} srcW={srcW} srcH={srcH} area={visibleArea(c, srcW, srcH, W, H)} style={style} />}
+    {main(style)}
+  </> : main(style))
 
   // ─ reframe: cover-fit + moving crop window
   if (c.reframe && media.kind === 'video') {

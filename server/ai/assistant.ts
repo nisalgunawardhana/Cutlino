@@ -39,7 +39,7 @@ Pure actions (applied instantly)
  add_background {start, duration, background:{kind:"solid",color}|{kind:"gradient",from,to,angle}}
  add_media_clip {mediaId, track?:"video"|"audio", start?, role?, volume?}   (mediaId must come from the media list)
  add_transition {target, type:"fade"|"slide-left"|"slide-right"|"slide-up"|"slide-down"|"zoom"|"dissolve" (cross-dissolve, edge "in" only), duration, edge:"in"|"out"}
- set_backdrop {target, settings:{blur 0..1, brightness -1..1, saturation -1..1, color?, mediaId?}}  (blur or change the background; only for clips whose background is already removed, otherwise remove_background first)
+ set_backdrop {target, settings:{blur 0..1, brightness -1..1, saturation -1..1, color?, mediaId?, lights?: [{kind: strip|ring|frame|hexagons|glow|beam|bokeh, color "#rrggbb", intensity 0..1.5, x 0..1, y 0..1, size 0.05..1.5, thickness 0..1, angle -180..180}] (max 8, replaces the list)}}  (blur or change the background, or add light strips / neon designs behind the person; only for clips whose background is already removed, otherwise remove_background first)
  set_keyframe {target: one clip id, prop:"x"|"y"|"scale"|"opacity"|"volume", at: timeline seconds, value}
  speed_ramp {target: one clip id, preset:"ramp-up"|"ramp-down"|"hero"|"bullet"}
  set_chroma {target, chroma:{color:"green"|"blue"|"red",similarity:0.15,softness:0.15,spill:true}}

@@ -142,7 +142,7 @@ const BehindNow: React.FC = () => {
   const items = project.clips.filter((c) => selection.includes(c.id) && c.trackId !== main && (c.type === 'text' || c.type === 'image' || c.type === 'video'))
   // off while any clip is still sharp, so one click blurs the ones that were missed
   const videos = mainVideos()
-  const blurred = videos.length > 0 && videos.every((c) => c.backdrop)
+  const blurred = videos.length > 0 && videos.every((c) => !!c.backdrop?.blur)
   const d = () => useEditor.getState().dispatch
   const each = (fn: () => void) => { const s = useEditor.getState(); s.beginTxn(); try { fn() } finally { s.endTxn() } }
   return (

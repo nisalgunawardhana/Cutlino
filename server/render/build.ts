@@ -20,6 +20,7 @@ import { media as mediaStore } from '../store'
 import { alphaDecoder } from '../ffmpeg'
 import { buildAss, type CaptionMeasure } from './ass'
 import { behindLayers, captionsBehind, isBehind, type Subject } from '../../shared/behind'
+import { lightSize, paintLights, visibleArea } from '../../shared/lights'
 import { emScale } from './fontmetrics'
 import { emojiPlacements } from '../../shared/captions'
 import { emojiFileName } from '../../shared/emoji'
@@ -200,7 +201,7 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
   }
 
   /** the original picture (blurred / recoloured), a colour or another file, with the cut-out person back on top */
-  const behindPerson = (c: Clip, ch: Chain, L: string, matte: string, srcW: number, srcH: number) => {
+  const behindPerson = (c: Clip, ch: Chain, L: string, matte: string, srcW: number, srcH: number, tail: number) => {
     const b = c.backdrop!
     ch.raw(`{in}split[${L}_bg0][${L}_fg0];[${L}_fg0]format=yuva420p[${L}_fg1];[${L}_fg1][${matte}]alphamerge[${L}_fg];[${L}_bg0]null{out}`)
     const other = b.mediaId ? getMedia(b.mediaId) : null
@@ -218,6 +219,13 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
       const s = 1 + b.saturation
       const m = [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s, 0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s, 0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s]
       ch.f(`colorchannelmixer=${['rr', 'rg', 'rb', 'gr', 'gg', 'gb', 'br', 'bg', 'bb'].map((k, i) => `${k}=${n(Math.max(-2, Math.min(2, m[i])))}`).join(':')}`)
+    }
+    if (b.lights?.length) {
+      const { w, h } = lightSize(srcW, srcH, 960)
+      const file = `${L}_lights.rgb`
+      writeFileSync(resolve(jobDir, file), paintLights(b.lights, w, h, visibleArea(c, srcW, srcH, W, H), 3))
+      const li = addInput(['-stream_loop', '-1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${w}x${h}`, '-framerate', String(F), '-t', n(c.duration + tail, 3), '-i', file])
+      ch.raw(`[${li}:v]setpts=PTS-STARTPTS,scale=${srcW}:${srcH}:flags=bicubic,format=gbrp[${L}_lt];{in}[${L}_lt]blend=all_mode=screen:eof_action=repeat{out}`)
     }
     ch.raw(`{in}[${L}_fg]overlay=format=auto:eof_action=repeat,format=yuv420p{out}`)
   }
@@ -279,7 +287,7 @@ export function planRender(project0: Project, opts: ExportOptions, jobDir: strin
           const mi = addInput(['-ss', n(Math.max(0, c.in - c.cutout.from), 4), '-t', n(span, 4), '-i', inputPath(jobDir, matte)])
           const ml = `m${ci}`
           lines.push(`[${mi}:v:0]setpts=(PTS-STARTPTS)/${n(c.speed, 5)},fps=${F},scale=${srcW}:${srcH}:flags=bicubic,format=gray${full.holdTail ? `,tpad=stop_mode=clone:stop_duration=${n(full.holdTail, 3)}` : ''}[${ml}]`)
-          if (c.backdrop) behindPerson(c, ch, L, ml, srcW, srcH)
+          if (c.backdrop) behindPerson(c, ch, L, ml, srcW, srcH, full.holdTail ?? 0)
           else ch.raw(`{in}[${ml}]alphamerge{out}`)
         }
       }

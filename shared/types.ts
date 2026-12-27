@@ -221,7 +221,18 @@ export const RegionSchema = z.object({
 })
 export type Region = z.infer<typeof RegionSchema>
 /** What to show behind the person once they are cut out: the original picture (blurred / recoloured), a colour or another file. */
-export const BackdropSchema = z.object({ blur: z.number().min(0).max(1), brightness: z.number().min(-1).max(1), saturation: z.number().min(-1).max(1), color: z.string().nullable(), mediaId: z.string().nullable() })
+export const LightSchema = z.object({
+  kind: z.enum(['strip', 'ring', 'frame', 'hexagons', 'glow', 'beam', 'bokeh']),
+  color: z.string(),
+  intensity: z.number().min(0).max(1.5),
+  /** centre (the lamp itself for a beam), 0‥1 of the picture on screen */
+  x: z.number().min(0).max(1), y: z.number().min(0).max(1),
+  size: z.number().min(0.05).max(1.5), thickness: z.number().min(0).max(1), angle: z.number().min(-180).max(180),
+})
+export type Light = z.infer<typeof LightSchema>
+export type LightKind = Light['kind']
+export const MAX_LIGHTS = 8
+export const BackdropSchema = z.object({ lights: z.array(LightSchema).max(8).optional(), blur: z.number().min(0).max(1), brightness: z.number().min(-1).max(1), saturation: z.number().min(-1).max(1), color: z.string().nullable(), mediaId: z.string().nullable() })
 export type Backdrop = z.infer<typeof BackdropSchema>
 export const defaultBackdrop = (): Backdrop => ({ blur: 0.4, brightness: 0, saturation: 0, color: null, mediaId: null })
 
