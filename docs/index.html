@@ -185,6 +185,25 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; 
 .example h3 { margin-top: 16px; }
 .example p { color: var(--muted); font-size: 14.5px; }
 
+.sponsor { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #f3c6dc; border-radius: 999px; padding: 7px 14px; font-size: 14px; font-weight: 500; color: var(--ink); background: #fff; }
+.sponsor:hover { text-decoration: none; border-color: #db2777; }
+.sponsor .icon { width: 15px; height: 15px; color: #db2777; }
+.links a.sponsor { padding: 6px 15px; border-color: #f3c6dc; }
+#donate { margin: auto; width: min(400px, 100% - 32px); border: 0; border-radius: 24px; padding: 32px 28px; text-align: center; box-shadow: 0 24px 70px rgb(0 0 0 / .25); }
+#donate::backdrop { background: rgb(11 13 12 / .5); }
+#donate > .icon { width: 40px; height: 40px; color: #db2777; }
+#donate h2 { font-size: 26px; margin: 10px 0 8px; }
+#donate p { color: var(--muted); font-size: 15px; margin-bottom: 20px; }
+#donate .btn { width: 100%; }
+#donate form .btn { margin-top: 10px; border-color: var(--line); }
+
+header .wrap { gap: 18px; width: min(1260px, 100% - 40px); }
+.brand { flex: none; margin-right: 10px; }
+nav { gap: 18px; }
+nav a { white-space: nowrap; }
+.actions { margin-left: auto; }
+@media (max-width: 1279px) { header nav { display: none; } }
+
 footer { border-top: 1px solid var(--line); padding: 32px 0; font-size: 14px; color: var(--muted); }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
 
@@ -192,6 +211,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
 @media (max-width: 860px) {
   nav, .dots { display: none; }
   .actions { margin-left: auto; }
+  header .sponsor span { display: none; }
+  header .sponsor { padding: 9px 11px; }
   .actions > .btn { display: none; }
   .big { width: 100%; max-width: 300px; justify-content: flex-start; }
   section { padding: 60px 0; }
@@ -225,6 +246,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
   <symbol id="i-windows" viewBox="0 0 16 16"><path d="M0 2.3 6.5 1.4v6.2H0ZM7.3 1.3 16 0v7.6H7.3ZM0 8.4h6.5v6.2L0 13.7ZM7.3 8.4H16V16l-8.7-1.2Z"/></symbol>
   <symbol id="i-terminal" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m4 6 6 6-6 6M13 18h7"/></symbol>
   <symbol id="i-star" viewBox="0 0 16 16"><path d="m8 .5 2.3 4.7 5.2.8-3.8 3.6.9 5.2L8 12.4l-4.6 2.4.9-5.2L.5 6l5.2-.8Z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 16 16"><path d="M8 14.4 6.9 13.4C3 9.9.5 7.6.5 4.8.5 2.6 2.2 1 4.3 1 5.5 1 6.700 1.6 8 3c1.300-1.400 2.500-2 3.700-2 2.100 0 3.800 1.600 3.800 3.800 0 2.800-2.500 5.100-6.400 8.600Z"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m-5-5 5 5 5-5M4 21h16"/></symbol>
 </svg>
 
@@ -241,6 +263,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
       <a href="#author">Author</a>
     </nav>
     <div class="actions">
+      <a class="sponsor" data-sponsor href="https://github.com/sponsors/nisalgunawardhana"><svg class="icon"><use href="#i-heart"/></svg><span>Sponsor</span></a>
       <a class="gh" href="https://github.com/nisalgunawardhana/Cutlino" aria-label="Cutlino on GitHub" title="Open on GitHub and star">
         <span><svg class="icon"><use href="#i-github"/></svg>GitHub</span>
         <span data-stars-box hidden><svg class="icon star"><use href="#i-star"/></svg><b data-stars></b></span>
@@ -584,6 +607,7 @@ npm run dev</pre>
         <h2>Nisal Gunawardhana</h2>
         <p>Software Engineer · Founder · Tech Speaker · Microsoft Learn Student Ambassador · Postman Student Leader · GitHub Campus Expert · Sri Lanka</p>
         <div class="links">
+          <a class="sponsor" data-sponsor href="https://github.com/sponsors/nisalgunawardhana"><svg class="icon"><use href="#i-heart"/></svg><span>Sponsor</span></a>
           <a href="https://github.com/nisalgunawardhana">GitHub</a>
           <a href="https://nisalgunawardhana.com">Website</a>
           <a href="https://www.linkedin.com/in/nisalgunawardhana/">LinkedIn</a>
@@ -597,6 +621,14 @@ npm run dev</pre>
 </section>
 
 </main>
+
+<dialog id="donate" aria-labelledby="donate-title">
+  <svg class="icon"><use href="#i-heart"/></svg>
+  <h2 id="donate-title">Support Cutlino?</h2>
+  <p>Cutlino is free for personal use. If it helps you make your videos, would you like to donate and help keep it growing?</p>
+  <a class="btn dark" href="https://github.com/sponsors/nisalgunawardhana">Donate on GitHub Sponsors</a>
+  <form method="dialog"><button class="btn small">Maybe later</button></form>
+</dialog>
 
 <footer>
   <div class="wrap">
@@ -629,6 +661,16 @@ const watch = new IntersectionObserver((entries) => entries.forEach(({ target, i
   if (isIntersecting) target.play().catch(() => {}); else target.pause()
 }), { threshold: 0.3 })
 document.querySelectorAll('.example video').forEach((video) => { if (calm) video.controls = true; else watch.observe(video) })
+
+// Sponsor buttons ask first, then go to GitHub Sponsors
+const donate = document.getElementById('donate')
+document.querySelectorAll('[data-sponsor]').forEach((button) => button.addEventListener('click', (e) => {
+  if (!donate.showModal) return
+  e.preventDefault()
+  donate.showModal()
+}))
+// a click on the dimmed area closes it
+donate.addEventListener('click', (e) => { if (e.target === donate) donate.close() })
 
 // Side decoration: rows of dots that look like clips on a timeline
 document.querySelectorAll('.dots').forEach((svg, side) => {
