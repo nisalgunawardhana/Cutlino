@@ -7,11 +7,19 @@
 **AI-assisted video editor for creators, on macOS, Windows and the web.**<br>
 Multi-track editing, real FFmpeg export, AI background removal and English + සිංහල captions.
 
-[![Get started](https://img.shields.io/badge/%E2%96%B6_Get_started-1fe87f?style=for-the-badge&labelColor=000000)](#get-started)
-[![Star Cutlino](https://img.shields.io/badge/%E2%98%85_Star_Cutlino-1fe87f?style=for-the-badge&labelColor=000000)](https://github.com/nisalgunawardhana/cutlino)
+[![Website](https://img.shields.io/badge/Website-cutlino.app-1fe87f?style=for-the-badge&labelColor=000000)](https://cutlino.app)
+[![Download](https://img.shields.io/badge/%E2%AC%87_Download-macOS_%26_Windows-1fe87f?style=for-the-badge&labelColor=000000)](https://cutlino.app/#download)
+[![Star Cutlino](https://img.shields.io/badge/%E2%98%85_Star_Cutlino-1fe87f?style=for-the-badge&labelColor=000000)](https://github.com/nisalgunawardhana/Cutlino)
 [![Follow](https://img.shields.io/badge/Follow_me-1fe87f?style=for-the-badge&labelColor=000000&logo=github&logoColor=1fe87f)](https://github.com/nisalgunawardhana)
 
-[Features](#-features) · [Screenshots](#-screenshots) · [Download](#-download) · [Get started](#get-started) · [Guide](docs/GUIDE.md) · [Contribute](#how-to-contribute) · [License](#-license)
+[![Latest release](https://img.shields.io/github/v/release/nisalgunawardhana/Cutlino?label=release&color=1fe87f&labelColor=000000)](https://github.com/nisalgunawardhana/Cutlino/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/nisalgunawardhana/Cutlino/total?color=1fe87f&labelColor=000000)](https://github.com/nisalgunawardhana/Cutlino/releases)
+[![Stars](https://img.shields.io/github/stars/nisalgunawardhana/Cutlino?color=1fe87f&labelColor=000000)](https://github.com/nisalgunawardhana/Cutlino/stargazers)
+[![License](https://img.shields.io/badge/license-source--available-1fe87f?labelColor=000000)](LICENSE)
+
+**[🌐 cutlino.app](https://cutlino.app)**
+
+[Examples](#-examples) · [Features](#-features) · [Screenshots](#-screenshots) · [Download](#-download) · [Get started](#get-started) · [Guide](docs/GUIDE.md) · [Contribute](#how-to-contribute) · [License](#-license)
 
 <br>
 
@@ -27,6 +35,18 @@ Multi-track editing, real FFmpeg export, AI background removal and English + ස
 <img src="docs/images/editor.jpg" alt="The Cutlino editor with preview and multi-track timeline">
 </div>
 
+## 🎬 Examples
+
+You can build videos like these. All three were edited and exported with Cutlino, using free stock footage from [Mixkit](https://mixkit.co).
+
+<table>
+<tr>
+<td width="33%" align="center" valign="top"><img src="docs/images/show-behind.gif" alt="Title behind you" width="250"><br><b>Title behind you</b><br>Cutlino cuts you out and puts the title behind your head.</td>
+<td width="33%" align="center" valign="top"><img src="docs/images/show-product.gif" alt="Product ads" width="250"><br><b>Product ads</b><br>Bold animated titles over your product shot.</td>
+<td width="33%" align="center" valign="top"><img src="docs/images/show-captions.gif" alt="Word-by-word captions" width="250"><br><b>Word-by-word captions</b><br>Each word lights up as it is spoken.</td>
+</tr>
+</table>
+
 ## ✨ Features
 
 | | |
@@ -36,7 +56,7 @@ Multi-track editing, real FFmpeg export, AI background removal and English + ස
 | **AI tools** | Background removal, auto-reframe to vertical, face blur, silence removal, auto-enhance |
 | **Colour** | Looks, lighting, curves, wheels, HSL, scopes, adjustment layers, LUTs |
 | **Audio** | Noise cancellation, voice clean-up, music ducking, built-in sound effects, voiceover |
-| **Social** | Style packs for YouTube, TikTok and Instagram, behind-object titles, hooks |
+| **Social** | Style packs for YouTube, TikTok and Instagram, behind-head titles, hooks |
 | **Assistant** | Built-in chat, plus Claude and ChatGPT sign-in and an MCP server |
 | **Export** | H.264, H.265, VP9 and ProRes up to 4K, with hardware encoding where available |
 
@@ -88,14 +108,14 @@ FFmpeg is installed for you. On another computer, run `npm install` and `npm run
 
 <div align="center">
 
-[![Download for macOS](https://img.shields.io/badge/Download_for-macOS-1fe87f?style=for-the-badge&labelColor=000000&logo=apple&logoColor=1fe87f)](https://github.com/nisalgunawardhana/cutlino/releases/latest/download/Cutlino-0.1.0-mac-arm64.dmg)
-[![Download for Windows](https://img.shields.io/badge/Download_for-Windows-1fe87f?style=for-the-badge&labelColor=000000)](https://github.com/nisalgunawardhana/cutlino/releases/latest/download/Cutlino-0.1.0-win-x64.exe)
+[![Download for macOS](https://img.shields.io/badge/Download_for-macOS-1fe87f?style=for-the-badge&labelColor=000000&logo=apple&logoColor=1fe87f)](https://cutlino.app/#download)
+[![Download for Windows](https://img.shields.io/badge/Download_for-Windows-1fe87f?style=for-the-badge&labelColor=000000)](https://cutlino.app/#download)
 
 macOS on Apple Silicon (M1 or newer) · Windows 64-bit
 
 </div>
 
-Open the file and install it. The first time, your computer may show a security warning: see the [install steps](desktop/INSTALL.md).
+Both installers are also on the [releases page](https://github.com/nisalgunawardhana/Cutlino/releases). Open the file and install it. The first time, your computer may show a security warning: see the [install steps](desktop/INSTALL.md).
 
 ## Built with
 
@@ -111,6 +131,12 @@ Bug reports, ideas and pull requests are welcome.
 
 Forks are allowed only for sending changes back. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you start.
 
+## 👥 Contributors
+
+<a href="https://github.com/nisalgunawardhana/Cutlino/graphs/contributors"><img src="https://contrib.rocks/image?repo=nisalgunawardhana/Cutlino" alt="Contributors"></a>
+
+Started by **[Nisal Gunawardhana](https://github.com/nisalgunawardhana)** · [Website](https://nisalgunawardhana.com) · [LinkedIn](https://www.linkedin.com/in/nisalgunawardhana/) · [YouTube](https://www.youtube.com/@nisalgunawardhana) · [X](https://twitter.com/thenisals)
+
 ## 📄 License
 
 Copyright © 2026 Nisal Gunawardhana. All rights reserved.
@@ -121,5 +147,6 @@ Full terms: [LICENSE](LICENSE) · Parts made by others: [THIRD_PARTY_NOTICES.md]
 
 <div align="center">
 <br>
+<b><a href="https://cutlino.app">cutlino.app</a></b><br>
 <b>Like Cutlino?</b> <a href="https://github.com/nisalgunawardhana/cutlino">Star the repo</a> and <a href="https://github.com/nisalgunawardhana">follow</a> for updates.
 </div>
