@@ -1,0 +1,151 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Nisal Gunawardhana. All rights reserved. Cutlino is source-available: no selling, redistribution or reuse in other apps. See LICENSE. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Cutlino on Mac or Windows</title>
+<meta name="description" content="Step-by-step guide to install the Cutlino video editor on macOS and Windows, including what to do when your computer shows a security warning.">
+<meta name="theme-color" content="#ffffff">
+<link rel="canonical" href="https://cutlino.app/install.html">
+<link rel="icon" type="image/png" href="images/logo.png">
+<style>
+@font-face { font-family: Inter; src: url(site/Inter.ttf) format('truetype'); font-weight: 100 900; font-display: swap; }
+:root { --ink: #0b0d0c; --muted: #5d6661; --line: #e6eae8; --soft: #f6f8f7; --green: #1fe87f; --deep: #07783f; }
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; }
+body { font: 16px/1.65 Inter, system-ui, sans-serif; color: var(--ink); background: #fff; -webkit-font-smoothing: antialiased; }
+img { max-width: 100%; display: block; }
+a { color: var(--deep); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
+section { padding: 88px 0; scroll-margin-top: 64px; }
+h1, h2 { font-weight: 500; letter-spacing: -.03em; line-height: 1.1; text-wrap: balance; }
+h1 { font-size: clamp(38px, 6.4vw, 72px); }
+h2 { font-size: clamp(28px, 3.8vw, 42px); }
+h3 { font-size: 17px; font-weight: 600; }
+.head { text-align: center; max-width: 660px; margin: 0 auto 44px; }
+.head p { color: var(--muted); margin-top: 12px; }
+
+header { position: sticky; top: 0; z-index: 10; background: rgb(255 255 255 / .9); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+header .wrap { display: flex; align-items: center; gap: 28px; height: 68px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 20px; color: var(--ink); }
+.brand img { width: 32px; }
+nav { display: flex; gap: 26px; margin-inline: auto; }
+nav a { color: var(--ink); font-size: 15px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 14px 28px; border-radius: 999px; border: 1px solid var(--ink); font: 500 16px/1.2 Inter, system-ui, sans-serif; color: var(--ink); background: #fff; cursor: pointer; }
+.btn:hover { text-decoration: none; transform: translateY(-1px); }
+.btn.dark { background: var(--ink); color: #fff; }
+.btn.outline { border-color: var(--deep); color: var(--deep); }
+.btn.small { padding: 9px 18px; font-size: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
+
+.wrap { width: min(780px, 100% - 40px); }
+header .wrap { justify-content: space-between; }
+.intro { padding: 56px 0 8px; text-align: center; }
+.intro h1 { font-size: clamp(32px, 5vw, 48px); }
+.intro p { color: var(--muted); margin: 12px 0 24px; }
+section { padding: 40px 0 0; scroll-margin-top: 80px; }
+h2 { font-size: 28px; margin-bottom: 16px; }
+.box { border: 1px solid var(--line); border-radius: 18px; padding: 24px 26px; margin-top: 16px; }
+.box h3 { margin-bottom: 8px; }
+.box ol, .box ul { padding-left: 20px; }
+.box li { margin-bottom: 8px; }
+.box p { margin-top: 8px; }
+.box.warn { background: #fff9ec; border-color: #f2ddaa; }
+.muted { color: var(--muted); font-size: 14.5px; }
+pre { background: var(--ink); color: #e9fff3; border-radius: 12px; padding: 14px 18px; margin-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13.5px/1.7 ui-monospace, Menlo, Consolas, monospace; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; overflow-wrap: anywhere; }
+footer { margin-top: 56px; border-top: 1px solid var(--line); padding: 28px 0; font-size: 14px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="./"><img src="images/logo.png" alt="">Cutlino</a>
+    <a class="btn small" href="./">← Home</a>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <h1>Install Cutlino</h1>
+    <p>Free for personal use. Cutlino is not code-signed with a paid certificate yet, so your computer warns you the first time.</p>
+    <div class="row">
+      <a class="btn dark" href="#mac">Mac guide</a>
+      <a class="btn dark" href="#windows">Windows guide</a>
+    </div>
+  </div>
+
+  <section id="mac">
+    <h2>macOS</h2>
+    <p class="muted">Apple Silicon (M1 or newer), macOS 13 or newer. About 250 MB to download, 500 MB installed.</p>
+    <div class="box">
+      <p style="margin:0 0 16px"><a class="btn dark small" href="https://github.com/nisalgunawardhana/Cutlino/releases/latest/download/Cutlino-mac-arm64.dmg">Download for macOS (.dmg)</a></p>
+      <ol>
+        <li>Open the file and drag <b>Cutlino</b> into <b>Applications</b>.</li>
+        <li>Open Cutlino. macOS says it cannot check the app. Click <b>Done</b>, not Move to Trash.</li>
+        <li>Open <b>System Settings → Privacy &amp; Security</b>, scroll to <b>Security</b> and click <b>Open Anyway</b>.</li>
+        <li>Confirm with your password or Touch ID. This is needed only once.</li>
+      </ol>
+    </div>
+    <div class="box warn">
+      <h3>“Cutlino is damaged and can’t be opened”</h3>
+      <p>Open <b>Terminal</b>, run this, then open the app again. It removes the download warning mark from Cutlino only.</p>
+      <pre>xattr -dr com.apple.quarantine /Applications/Cutlino.app</pre>
+    </div>
+  </section>
+
+  <section id="windows">
+    <h2>Windows</h2>
+    <p class="muted">Windows 10 or 11, 64-bit. About 250 MB to download, 500 MB installed.</p>
+    <div class="box">
+      <p style="margin:0 0 16px"><a class="btn dark small" href="https://github.com/nisalgunawardhana/Cutlino/releases/latest/download/Cutlino-win-x64.exe">Download for Windows (.exe)</a></p>
+      <ol>
+        <li>Run the file. If the browser says it is not commonly downloaded, open the <b>…</b> menu next to it and choose <b>Keep</b>.</li>
+        <li>If you see “Windows protected your PC”, click <b>More info → Run anyway</b>.</li>
+        <li>Finish the setup, then open Cutlino from the Start menu.</li>
+      </ol>
+    </div>
+    <div class="box warn">
+      <h3>“Smart App Control blocked an app”</h3>
+      <p>This message has no Run anyway button. To install:</p>
+      <ol style="margin-top:10px">
+        <li>Open <b>Windows Security → App &amp; browser control → Smart App Control settings</b> and turn it <b>Off</b>.</li>
+        <li>Run the installer.</li>
+        <li>Turn Smart App Control <b>On</b> again.</li>
+      </ol>
+      <p>This lowers protection for your whole PC while it is off, and Cutlino may be blocked again once it is on. Install the latest Windows updates first: older versions cannot turn it back on without reinstalling Windows. If you prefer not to turn it off, <a href="./#source">run from source</a>.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>After installing</h2>
+    <div class="box">
+      <h3>Update</h3>
+      <p>Install the newest version over the old one. Your projects stay.</p>
+    </div>
+    <div class="box">
+      <h3>Uninstall</h3>
+      <ul>
+        <li>Mac: drag Cutlino from Applications to the Trash.</li>
+        <li>Windows: Settings → Apps → Installed apps → Cutlino → Uninstall.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Where your work is saved</h3>
+      <ul>
+        <li>Mac: <code>~/Library/Application Support/Cutlino/data</code></li>
+        <li>Windows: <code>%APPDATA%\Cutlino\data</code></li>
+      </ul>
+      <p class="muted">Updating or removing the app does not delete this folder.</p>
+    </div>
+    <div class="box">
+      <h3>Still stuck?</h3>
+      <p><a href="https://github.com/nisalgunawardhana/Cutlino/issues">Open an issue</a> with your system version and the exact message.</p>
+    </div>
+  </section>
+</main>
+<footer>© 2026 Nisal Gunawardhana. All rights reserved.</footer>
+</body>
+</html>

@@ -115,7 +115,9 @@ macOS on Apple Silicon (M1 or newer) · Windows 64-bit
 
 </div>
 
-Both installers are also on the [releases page](https://github.com/nisalgunawardhana/Cutlino/releases). Open the file and install it. The first time, your computer may show a security warning: see the [install steps](desktop/INSTALL.md).
+Both installers are also on the [releases page](https://github.com/nisalgunawardhana/Cutlino/releases). Open the file and install it. The first time, your computer may show a security warning.
+
+**Install guides:** [Mac](desktop/INSTALL.md#mac) · [Windows](desktop/INSTALL.md#windows) · [on the website](https://cutlino.app/install.html)
 
 ## Built with
 

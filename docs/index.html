@@ -199,7 +199,7 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; 
 
 header .wrap { gap: 18px; width: min(1260px, 100% - 40px); }
 .brand { flex: none; margin-right: 10px; }
-nav { gap: 18px; }
+nav { gap: 13px; }
 nav a { white-space: nowrap; }
 .actions { margin-left: auto; }
 @media (max-width: 1279px) { header nav { display: none; } }
@@ -237,6 +237,32 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
   .notes { padding: 20px 22px; }
 }
 @media (max-width: 620px) { .feature ul, .notes ul { columns: 1; } }
+.ask { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; padding: 18px; border-radius: 28px; background: var(--ink); color: #fff; }
+.screen { position: relative; align-self: center; border-radius: 16px; overflow: hidden; container-type: inline-size; }
+.screen img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; transition: filter .8s; }
+.screen.warm img { filter: sepia(.35) saturate(1.45) brightness(1.04); }
+.screen b { position: absolute; left: 6%; bottom: 9%; font-size: 7cqw; font-weight: 700; line-height: 1.1; text-shadow: 0 2px 18px rgb(0 0 0 / .6); opacity: 0; transform: translateY(14px); transition: .5s; }
+.screen.titled b { opacity: 1; transform: none; }
+.screen::after { content: ""; position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+.screen.fade::after { animation: dip 1.4s ease-in-out 2; }
+@keyframes dip { 50% { opacity: .85; } }
+.chat { display: flex; flex-direction: column; gap: 12px; background: #161a18; border-radius: 16px; padding: 16px; font-size: 14.5px; min-height: 330px; }
+.who { display: flex; gap: 4px; background: #0b0d0c; border-radius: 12px; padding: 4px; }
+.who button { flex: 1; border: 0; border-radius: 9px; padding: 8px; background: none; color: #9aa59f; font: 500 14px Inter, system-ui, sans-serif; cursor: pointer; }
+.who button[aria-pressed=true] { background: #2a302d; color: #fff; }
+.msg { border-radius: 14px; padding: 10px 14px; transition: opacity .35s, transform .35s; }
+.msg.me { align-self: flex-end; max-width: 90%; background: var(--green); color: var(--ink); }
+.msg.ai { align-self: flex-start; max-width: 95%; background: #232926; }
+.msg.ai small { display: block; color: #9aa59f; font-size: 12px; margin-bottom: 2px; }
+.msg.wait { opacity: 0; transform: translateY(8px); }
+.apply { display: inline-block; margin-top: 8px; border-radius: 8px; padding: 3px 12px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 600; }
+.apply.done { background: none; color: var(--green); padding-inline: 0; }
+.ideas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.ideas button { border: 1px solid #333b37; border-radius: 999px; padding: 6px 13px; background: none; color: #dfe6e2; font: 13px Inter, system-ui, sans-serif; cursor: pointer; }
+.ideas button[aria-pressed=true] { border-color: var(--green); color: var(--green); }
+.ways { margin-top: 18px; }
+.ways .box > p { margin-bottom: 12px; }
+@media (max-width: 860px) { .ask { grid-template-columns: 1fr; padding: 10px; border-radius: 22px; } }
 </style>
 </head>
 <body>
@@ -255,6 +281,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
     <a class="brand" href="#top"><img src="images/logo.png" alt="">Cutlino</a>
     <nav>
       <a href="#examples">Examples</a>
+      <a href="#connect">AI chat</a>
       <a href="#features">Features</a>
       <a href="#download">Download</a>
       <a href="#contributors">Contributors</a>
@@ -330,6 +357,56 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
       <figure class="example"><video src="images/show-captions.mp4" poster="images/show-captions.jpg" muted loop playsinline preload="none" aria-label="Word-by-word captions"></video><figcaption><h3>Word-by-word captions</h3><p>Each word lights up as it is spoken, in English or Sinhala.</p></figcaption></figure>
     </div>
     <p class="note" style="text-align:center">Example footage from <a href="https://mixkit.co">Mixkit</a>.</p>
+  </div>
+</section>
+
+<section id="connect">
+  <div class="wrap">
+    <div class="head">
+      <h2>Edit by asking Claude or ChatGPT</h2>
+      <p>Connect your own account, say what you want in plain words, and watch your timeline change. You can undo any of it.</p>
+    </div>
+
+    <div class="ask">
+      <div class="screen" id="screen">
+        <img src="images/ai-preview.jpg" alt="Video preview that changes with each request" loading="lazy">
+        <b>Weekend away</b>
+      </div>
+      <div class="chat">
+        <div class="who" role="group" aria-label="Assistant">
+          <button aria-pressed="true">Claude</button>
+          <button aria-pressed="false">ChatGPT</button>
+        </div>
+        <div class="msg me" id="you"></div>
+        <div class="msg ai" id="reply"><small id="name">Claude</small><span id="answer"></span><br><span class="apply" id="apply">Apply</span></div>
+        <div class="ideas">
+          <button data-look="titled" data-ask="Add a title that says “Weekend away”" data-reply="I will add the title near the bottom left.">Add a title</button>
+          <button data-look="warm" data-ask="Make the colours warmer" data-reply="I will warm up the colour of this clip.">Warmer colours</button>
+          <button data-look="fade" data-ask="Fade between my clips" data-reply="I will add a fade at each cut.">Smooth fades</button>
+        </div>
+      </div>
+    </div>
+    <p class="note" style="text-align:center">An illustration of the AI chat.</p>
+
+    <div class="grid ways">
+      <div class="box"><h3>Chat inside Cutlino</h3>
+        <p>No API key needed. You preview every change before it is applied.</p>
+        <ol>
+          <li>Install Claude Code for Claude, or Codex for ChatGPT</li>
+          <li>Open <b>AI chat</b>, pick one and sign in</li>
+          <li>Type what you want, then click <b>Apply</b></li>
+        </ol>
+      </div>
+      <div class="box"><h3>Or edit from your AI app</h3>
+        <p>Works with Claude Desktop, Claude Code and Codex, through Cutlino’s MCP server.</p>
+        <ol>
+          <li>Keep Cutlino open and click <b>AI chat → Connect apps</b></li>
+          <li>Copy the settings or command for your app</li>
+          <li>Ask it: “list my Cutlino projects”</li>
+        </ol>
+      </div>
+    </div>
+    <p class="note" style="text-align:center">Uses your own Claude or ChatGPT plan, under its terms. Your project data and sample frames are sent to that provider.</p>
   </div>
 </section>
 
@@ -499,6 +576,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
         <ol>
           <li>Run the installer.</li>
           <li>If you see “Windows protected your PC”, click More info → Run anyway.</li>
+          <li>If you see “Smart App Control blocked an app”, there is no Run anyway button, because the installer is not code-signed yet. To install, turn it off in Windows Security → App &amp; browser control → Smart App Control settings. This lowers your PC’s protection for all apps, so turn it on again afterwards. Cutlino may be blocked again while it is on.</li>
         </ol>
       </div>
       <div class="box" id="source">
@@ -512,6 +590,7 @@ npm run setup
 npm run dev</pre>
       </div>
     </div>
+    <p style="text-align:center;margin-top:22px"><a href="install.html">Full install guide for Mac and Windows →</a></p>
   </div>
 </section>
 
@@ -633,7 +712,7 @@ npm run dev</pre>
 <footer>
   <div class="wrap">
     <span>© 2026 Nisal Gunawardhana. All rights reserved.</span>
-    <span><a href="https://github.com/nisalgunawardhana/Cutlino">GitHub</a> · <a href="https://github.com/nisalgunawardhana/Cutlino/issues">Issues</a></span>
+    <span><a href="install.html">Install guide</a> · <a href="https://github.com/nisalgunawardhana/Cutlino">GitHub</a> · <a href="https://github.com/nisalgunawardhana/Cutlino/issues">Issues</a></span>
   </div>
 </footer>
 
@@ -661,6 +740,44 @@ const watch = new IntersectionObserver((entries) => entries.forEach(({ target, i
   if (isIntersecting) target.play().catch(() => {}); else target.pause()
 }), { threshold: 0.3 })
 document.querySelectorAll('.example video').forEach((video) => { if (calm) video.controls = true; else watch.observe(video) })
+
+// The Claude / ChatGPT illustration: ask, answer, apply. It runs through the examples until someone clicks.
+{
+  const screen = document.getElementById('screen'), reply = document.getElementById('reply'), apply = document.getElementById('apply')
+  const ideas = [...document.querySelectorAll('.ideas button')], who = [...document.querySelectorAll('.who button')]
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let timers = [], at = 0, auto = !still, seen = false
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms))
+  const play = (i) => {
+    timers.forEach(clearTimeout)
+    timers = []
+    at = i
+    const { ask, reply: answer, look } = ideas[i].dataset
+    ideas.forEach((b, n) => b.setAttribute('aria-pressed', String(n === i)))
+    document.getElementById('you').textContent = ask
+    document.getElementById('answer').textContent = answer
+    screen.className = 'screen'
+    apply.className = 'apply'
+    apply.textContent = 'Apply'
+    const done = () => { screen.className = `screen ${look}`; apply.className = 'apply done'; apply.textContent = '✓ Applied' }
+    if (still) return done()
+    reply.classList.add('wait')
+    later(700, () => reply.classList.remove('wait'))
+    later(2200, done)
+    later(6000, () => auto && seen && play((at + 1) % ideas.length))
+  }
+  ideas.forEach((button, i) => button.addEventListener('click', () => { auto = false; play(i) }))
+  who.forEach((button) => button.addEventListener('click', () => {
+    who.forEach((b) => b.setAttribute('aria-pressed', String(b === button)))
+    document.getElementById('name').textContent = button.textContent
+    play(at)
+  }))
+  play(0)
+  new IntersectionObserver(([entry]) => {
+    seen = entry.isIntersecting
+    if (seen) play(at)
+  }, { threshold: 0.3 }).observe(screen)
+}
 
 // Sponsor buttons ask first, then go to GitHub Sponsors
 const donate = document.getElementById('donate')
