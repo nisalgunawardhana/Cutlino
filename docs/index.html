@@ -197,6 +197,24 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
   .stage { padding: 14px; border-radius: 26px; border-width: 5px; }
   .card { padding: 9px; }
 }
+.features { background: #fff; border: 1px solid var(--line); border-radius: 20px; }
+.feature { display: grid; grid-template-columns: 270px 1fr; gap: 40px; padding: 34px 36px; }
+.feature + .feature { border-top: 1px solid var(--line); }
+.feature svg { width: 42px; height: 42px; padding: 10px; border-radius: 11px; background: #e3fbee; color: var(--deep); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 14px; display: block; }
+.feature h3 { font-size: 18px; }
+.feature p { color: var(--muted); font-size: 14px; line-height: 1.55; margin-top: 4px; }
+.feature ul { list-style: none; padding: 0; columns: 2; column-gap: 32px; font-size: 14.5px; align-self: start; }
+.feature li { position: relative; padding: 5px 0 5px 24px; break-inside: avoid; }
+.feature li::before { content: ""; position: absolute; left: 3px; top: 11px; width: 9px; height: 5px; border: solid var(--deep); border-width: 0 0 1.8px 1.8px; transform: rotate(-45deg); }
+.notes { margin-top: 18px; padding: 22px 36px; border: 1px solid var(--line); border-radius: 16px; color: var(--muted); font-size: 13.5px; }
+.notes h3 { font-size: 14px; color: var(--ink); margin-bottom: 8px; }
+.notes ul { padding-left: 16px; columns: 2; column-gap: 40px; }
+.notes li { break-inside: avoid; margin-bottom: 4px; }
+@media (max-width: 860px) {
+  .feature { grid-template-columns: 1fr; gap: 18px; padding: 26px 22px; }
+  .notes { padding: 20px 22px; }
+}
+@media (max-width: 620px) { .feature ul, .notes ul { columns: 1; } }
 </style>
 </head>
 <body>
@@ -297,76 +315,135 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
       <h2>Everything in Cutlino</h2>
       <p>Editing and export run on your own computer and need no API key.</p>
     </div>
-    <div class="grid">
-      <div class="box"><h3>Editing</h3><ul>
-        <li>Multi-track timeline: add, mute, hide, lock</li>
-        <li>Trim, split, duplicate, ripple delete, snapping, zoom</li>
-        <li>Keyframes for position, scale, opacity and volume</li>
-        <li>Fade, zoom, slide and cross-dissolve transitions</li>
-        <li>Speed 0.25–4×, speed ramps, freeze frame, reverse</li>
-        <li>Crop, rotate, flip, green screen, masks</li>
-        <li>Markers, in and out points, adjustment layers</li>
-        <li>Undo, redo, autosave and version history</li>
-      </ul></div>
-      <div class="box"><h3>Media</h3><ul>
-        <li>Import MP4, MOV, WebM, MKV, audio, images and .cube LUTs</li>
-        <li>Thumbnails, waveforms and smooth 720p proxies</li>
-        <li>Folders, search and rename</li>
-        <li>Screen recording and voiceover recording</li>
-      </ul></div>
-      <div class="box"><h3>Captions</h3><ul>
-        <li>Auto captions in English and Sinhala</li>
-        <li>Word highlight and many animated templates</li>
-        <li>Cut the video by deleting words in the transcript</li>
-        <li>Filler-word removal</li>
-        <li>Keyword colours and emoji stickers</li>
-        <li>Several caption tracks, find and replace</li>
-        <li>SRT and VTT import and export</li>
-      </ul></div>
-      <div class="box"><h3>AI tools</h3><ul>
-        <li>Background removal with colour, blur, image or video behind</li>
-        <li>Auto-reframe and vertical shorts that follow the face</li>
-        <li>Face blur</li>
-        <li>Silence removal and scene-change splitting</li>
-        <li>Auto-enhance</li>
-        <li>Built-in chat, Claude and ChatGPT sign-in, MCP server</li>
-      </ul></div>
-      <div class="box"><h3>Colour and light</h3><ul>
-        <li>29 colour looks and 18 lighting looks</li>
-        <li>Curves, colour wheels, HSL and scopes</li>
-        <li>.cube LUTs</li>
-        <li>Match the look of a reference photo or video</li>
-        <li>Gradient layers with blend modes</li>
-      </ul></div>
-      <div class="box"><h3>Audio</h3><ul>
-        <li>Neural noise cancellation and voice clean-up</li>
-        <li>Music ducking and volume leveller</li>
-        <li>Loudness normalisation at export</li>
-        <li>Equaliser, track volume and meter</li>
-        <li>Built-in sound effects</li>
-      </ul></div>
-      <div class="box"><h3>Social and titles</h3><ul>
-        <li>Style packs for YouTube, TikTok and Instagram</li>
-        <li>Titles behind your head</li>
-        <li>Hook builder, cold-open teaser, auto-cut</li>
-        <li>Rounded cards, glow frames, split screen</li>
-        <li>40 fonts, including 8 Sinhala fonts</li>
-      </ul></div>
-      <div class="box"><h3>Export</h3><ul>
-        <li>H.264, H.265, VP9 and ProRes 422 HQ up to 4K</li>
-        <li>24–60 fps, quality or bitrate control, ranges</li>
-        <li>Presets for TikTok, Reels, Shorts, YouTube, square and 4:5</li>
-        <li>Background render queue</li>
-        <li>Hardware encoding where available</li>
-      </ul></div>
-      <div class="box"><h3>Good to know</h3><ul>
-        <li>The preview approximates some effects. LUTs, noise cancellation and ducking are heard or seen on export</li>
-        <li>Background removal works best on people, up to 10 minutes per clip</li>
-        <li>Face following tracks one person</li>
-        <li>Single user, no accounts</li>
-        <li><a href="https://github.com/nisalgunawardhana/Cutlino/blob/main/docs/GUIDE.md">Full list of limits in the guide</a></li>
-      </ul></div>
+    <div class="features">
+      <div class="feature">
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg>
+          <h3>Editing</h3>
+          <p>A full timeline, from the first cut to the finishing touches.</p>
+        </div>
+        <ul>
+          <li>Multi-track timeline: add, mute, hide, lock</li>
+          <li>Trim, split, duplicate, ripple delete, snapping, zoom</li>
+          <li>Keyframes for position, scale, opacity and volume</li>
+          <li>Fade, zoom, slide and cross-dissolve transitions</li>
+          <li>Speed 0.25–4×, speed ramps, freeze frame, reverse</li>
+          <li>Crop, rotate, flip, green screen, masks</li>
+          <li>Markers, in and out points, adjustment layers</li>
+          <li>Undo, redo, autosave and version history</li>
+        </ul>
+      </div>
+      <div class="feature">
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+          <h3>Media</h3>
+          <p>Bring in footage and keep it organised.</p>
+        </div>
+        <ul>
+          <li>Import MP4, MOV, WebM, MKV, audio, images and .cube LUTs</li>
+          <li>Thumbnails, waveforms and smooth 720p proxies</li>
+          <li>Folders, search and rename</li>
+          <li>Screen recording and voiceover recording</li>
+        </ul>
+      </div>
+      <div class="feature">
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4m3 0h3M7 11h2m3 0h5"/></svg>
+          <h3>Captions</h3>
+          <p>Transcribe, style and edit by the spoken word.</p>
+        </div>
+        <ul>
+          <li>Auto captions in English and Sinhala</li>
+          <li>Word highlight and many animated templates</li>
+          <li>Cut the video by deleting words in the transcript</li>
+          <li>Filler-word removal</li>
+          <li>Keyword colours and emoji stickers</li>
+          <li>Several caption tracks, find and replace</li>
+          <li>SRT and VTT import and export</li>
+        </ul>
+      </div>
+      <div class="feature">
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9ZM19 16v5m-2.500-2.500h5"/></svg>
+          <h3>AI tools</h3>
+          <p>Take the repetitive work out of an edit.</p>
+        </div>
+        <ul>
+          <li>Background removal with colour, blur, image or video behind</li>
+          <li>Auto-reframe and vertical shorts that follow the face</li>
+          <li>Face blur</li>
+          <li>Silence removal and scene-change splitting</li>
+          <li>Auto-enhance</li>
+          <li>Built-in chat, Claude and ChatGPT sign-in, MCP server</li>
+        </ul>
+      </div>
+      <div class="feature">
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>
+          <h3>Colour and light</h3>
+          <p>Grade a clip by hand or start from a look.</p>
+        </div>
+        <ul>
+          <li>29 colour looks and 18 lighting looks</li>
+          <li>Curves, colour wheels, HSL and scopes</li>
+          <li>.cube LUTs</li>
+          <li>Match the look of a reference photo or video</li>
+          <li>Gradient layers with blend modes</li>
+        </ul>
+      </div>
+      <div class="feature">
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4m4-7v10m4-14v18m4-14v10m4-7v4"/></svg>
+          <h3>Audio</h3>
+          <p>Clean voices and a balanced mix.</p>
+        </div>
+        <ul>
+          <li>Neural noise cancellation and voice clean-up</li>
+          <li>Music ducking and volume leveller</li>
+          <li>Loudness normalisation at export</li>
+          <li>Equaliser, track volume and meter</li>
+          <li>Built-in sound effects</li>
+        </ul>
+      </div>
+      <div class="feature">
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16m-3 0h6"/></svg>
+          <h3>Social and titles</h3>
+          <p>Finished shapes and styles for every platform.</p>
+        </div>
+        <ul>
+          <li>Style packs for YouTube, TikTok and Instagram</li>
+          <li>Titles behind your head</li>
+          <li>Hook builder, cold-open teaser, auto-cut</li>
+          <li>Rounded cards, glow frames, split screen</li>
+          <li>40 fonts, including 8 Sinhala fonts</li>
+        </ul>
+      </div>
+      <div class="feature">
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          <h3>Export</h3>
+          <p>Deliver in the format and size you need.</p>
+        </div>
+        <ul>
+          <li>H.264, H.265, VP9 and ProRes 422 HQ up to 4K</li>
+          <li>24–60 fps, quality or bitrate control, ranges</li>
+          <li>Presets for TikTok, Reels, Shorts, YouTube, square and 4:5</li>
+          <li>Background render queue</li>
+          <li>Hardware encoding where available</li>
+        </ul>
+      </div>
     </div>
+    <aside class="notes">
+      <h3>Good to know</h3>
+        <ul>
+          <li>The preview approximates some effects. LUTs, noise cancellation and ducking are heard or seen on export</li>
+          <li>Background removal works best on people, up to 10 minutes per clip</li>
+          <li>Face following tracks one person</li>
+          <li>Single user, no accounts</li>
+          <li><a href="https://github.com/nisalgunawardhana/Cutlino/blob/main/docs/GUIDE.md">Full list of limits in the guide</a></li>
+        </ul>
+    </aside>
   </div>
 </section>
 
